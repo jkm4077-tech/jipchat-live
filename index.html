@@ -1,27 +1,442 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>집찾사 라이브</title><style>body{margin:0;font: bold 18px system-ui;color:white}main{max-width:440px;margin:10px}header,article{padding:16px;border-radius:12px;background:#181820e8}header{text-align:center;background:linear-gradient(110deg,#352068,#302027)}#name{font-size:34px;color:#ffdb38;overflow-wrap:anywhere}#clock{text-align:center;padding:12px;text-shadow:1px 1px 4px black}small{color:#e9d34d}section{background:#eee;color:#222;padding:15px;margin-top:20px;border-radius:12px}input,button{box-sizing:border-box;font-size:16px;padding:12px;margin:5px 0;width:100%}button{background:#294ab1;color:white;border:0;border-radius:8px}#chat div{overflow-wrap:anywhere;margin:8px 0}a{color:#174da1}[hidden]{display:none!important}</style><main><header><small>현재 순서</small><div id="name">대기 중</div></header><div id="clock"></div><article><small id="label">현재 순서 채팅</small><div id="chat"></div></article><section id="admin" hidden><b>집찾사 관리자</b><div id="login"><input id="email" type="email" placeholder="관리자 이메일"><input id="password" type="password" placeholder="비밀번호"><button id="signin">로그인</button></div><div id="controls" hidden><input id="video" placeholder="유튜브 라이브 주소"><input id="api" type="password" placeholder="유튜브 API 키 (@핸들 검색용)"><input id="token" type="password" placeholder="Cloudflare OVERLAY_TOKEN"><button id="makeLink">방송용 주소 만들기</button><input id="overlayUrl" readonly placeholder="방송용 주소"><button id="connect">채팅 연결</button><input id="target" placeholder="@핸들 또는 UC로 시작하는 채널 ID"><button id="apply">현재 순서 적용</button><button id="clear">순서 초기화</button><button id="stop">채팅 연결 중지</button><button id="signout">로그아웃</button><a id="link" target="_blank">방송용 화면 열기</a></div><p id="status">로그인 대기</p></section></main><script type="module">
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';import {getDatabase,ref,onValue,set} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
-const app=initializeApp({apiKey:'AIzaSyBcbF7EsjL37BOULfG4-fuzaT18AizbtYo',authDomain:'alpine-listener-481023-n8.firebaseapp.com',databaseURL:'https://alpine-listener-481023-n8-default-rtdb.asia-southeast1.firebasedatabase.app',projectId:'alpine-listener-481023-n8',storageBucket:'alpine-listener-481023-n8.firebasestorage.app',messagingSenderId:'160171694098',appId:'1:160171694098:web:57d73f623485fa27afa0cb'});const auth=getAuth(app),db=getDatabase(app),path=ref(db,'overlay'),$=id=>document.getElementById(id),uid='DEpQLgQsnEZjp45i3R6Xmjm3Vm62';let state={name:'',target:'',messages:[]},run=0,revision=0;const status=t=>$('status').textContent=t;const overlay=new URLSearchParams(location.search).has('overlay');$('admin').hidden=overlay;$('link').href=location.pathname+'?overlay=1';function draw(s){$('name').textContent=s.name||'대기 중';$('label').textContent=s.name?s.name+' 님의 채팅':'현재 순서 채팅';$('chat').replaceChildren(...(s.messages||[]).map(m=>{let d=document.createElement('div');d.textContent=m;return d}))}onValue(path,s=>{state=s.val()||{name:'',target:'',messages:[]};draw(state)},e=>status(e.message));async function publish(s){if(auth.currentUser?.uid!==uid)throw Error('관리자 로그인 필요');await set(path,s)}function tick(){let parts=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date());let p=Object.fromEntries(parts.map(x=>[x.type,x.value]));$('clock').textContent=`${p.year}.${p.month}.${p.day} (${p.weekday}) ${p.hour}:${p.minute}:${p.second}`}tick();setInterval(tick,250);
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>집찾사 라이브 V4</title>
+<style>
+body{margin:0;font:bold 18px system-ui;color:white}
+main{max-width:440px;margin:10px}
+header,article{padding:16px;border-radius:12px;background:#181820e8}
+header{text-align:center;background:linear-gradient(110deg,#352068,#302027)}
+#name{font-size:34px;color:#ffdb38;overflow-wrap:anywhere}
+#clock{text-align:center;padding:12px;text-shadow:1px 1px 4px black}
+small{color:#e9d34d}
+section{background:#eee;color:#222;padding:15px;margin-top:20px;border-radius:12px}
+input,button{box-sizing:border-box;font-size:16px;padding:12px;margin:5px 0;width:100%}
+button{background:#294ab1;color:white;border:0;border-radius:8px;cursor:pointer}
+button:disabled{opacity:.5}
+#chat div{overflow-wrap:anywhere;margin:8px 0}
+a{color:#174da1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+<small>현재 순서</small>
+<div id="name">대기 중</div>
+</header>
+
+<div id="clock"></div>
+
+<article>
+<small id="label">현재 순서 채팅</small>
+<div id="chat"></div>
+</article>
+
+<section id="admin" hidden>
+<b>집찾사 관리자 V4</b>
+
+<div id="login">
+<input id="email" type="email" placeholder="관리자 이메일">
+<input id="password" type="password" placeholder="비밀번호">
+<button id="signin">로그인</button>
+</div>
+
+<div id="controls" hidden>
+<p>고정 채널: @집게를찾는사람들</p>
+
+<input id="token" type="password" placeholder="Cloudflare OVERLAY_TOKEN">
+
+<button id="autoConnect">현재 라이브 자동 연결</button>
+
+<details>
+<summary>수동 연결 (필요할 때만)</summary>
+<input id="video" placeholder="유튜브 라이브 주소">
+<button id="connect">수동 채팅 연결</button>
+</details>
+
+<input id="target" placeholder="@핸들 또는 채널 ID">
+<button id="apply">현재 순서 적용</button>
+<button id="clear">순서 초기화</button>
+
+<button id="makeLink">방송용 주소 만들기</button>
+<input id="overlayUrl" readonly placeholder="방송용 주소">
+
+<button id="stop">채팅 연결 중지</button>
+<button id="signout">로그아웃</button>
+
+<a id="link" target="_blank">방송용 화면 열기</a>
+</div>
+
+<p id="status">로그인 대기</p>
+</section>
+</main>
+
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {
+ getAuth,
+ signInWithEmailAndPassword,
+ onAuthStateChanged,
+ signOut
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {
+ getDatabase,
+ ref,
+ onValue,
+ set
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+
+const app=initializeApp({
+ apiKey:'AIzaSyBcbF7EsjL37BOULfG4-fuzaT18AizbtYo',
+ authDomain:'alpine-listener-481023-n8.firebaseapp.com',
+ databaseURL:'https://alpine-listener-481023-n8-default-rtdb.asia-southeast1.firebasedatabase.app',
+ projectId:'alpine-listener-481023-n8',
+ storageBucket:'alpine-listener-481023-n8.firebasestorage.app',
+ messagingSenderId:'160171694098',
+ appId:'1:160171694098:web:57d73f623485fa27afa0cb'
+});
+
+const auth=getAuth(app);
+const db=getDatabase(app);
+const path=ref(db,'overlay');
+const $=id=>document.getElementById(id);
+const uid='DEpQLgQsnEZjp45i3R6Xmjm3Vm62';
+
 const server='https://jipchat-server.jkm4088.workers.dev';
-async function call(body,token){const r=await fetch(server,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(j.error||('HTTP '+r.status));return j}
-function vid(v){try{let u=new URL(v);return u.searchParams.get('v')||u.pathname.split('/').filter(Boolean).pop()}catch{return v}}
+const overlay=new URLSearchParams(location.search).has('overlay');
+
+let state={name:'',target:'',messages:[]};
+let revision=0;
+
+const status=t=>$('status').textContent=t;
+
+$('admin').hidden=overlay;
+
+function draw(s){
+ $('name').textContent=s.name||'대기 중';
+ $('label').textContent=s.name?s.name+' 님의 채팅':'현재 순서 채팅';
+ $('chat').replaceChildren(...(s.messages||[]).map(m=>{
+  let d=document.createElement('div');
+  d.textContent=m;
+  return d;
+ }));
+}
+
+async function publish(s){
+ if(auth.currentUser?.uid!==uid)
+  throw Error('관리자 로그인 필요');
+ await set(path,s);
+}
+
+function tick(){
+ let parts=new Intl.DateTimeFormat('ko-KR',{
+  timeZone:'Asia/Seoul',
+  year:'numeric',
+  month:'2-digit',
+  day:'2-digit',
+  weekday:'short',
+  hour:'2-digit',
+  minute:'2-digit',
+  second:'2-digit',
+  hourCycle:'h23'
+ }).formatToParts(new Date());
+
+ let p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+ $('clock').textContent=
+ `${p.year}.${p.month}.${p.day} (${p.weekday}) ${p.hour}:${p.minute}:${p.second}`;
+}
+
+tick();
+setInterval(tick,250);
+
+async function call(body,token){
+ const r=await fetch(server,{
+  method:'POST',
+  headers:{
+   'Content-Type':'application/json',
+   'Authorization':'Bearer '+token
+  },
+  body:JSON.stringify(body)
+ });
+ const j=await r.json();
+ if(!r.ok)throw Error(j.error||('HTTP '+r.status));
+ return j;
+}
+
+function vid(v){
+ try{
+  let u=new URL(v);
+  return u.searchParams.get('v')||
+  u.pathname.split('/').filter(Boolean).pop();
+ }catch{return v}
+}
+
 if(!overlay){
- onAuthStateChanged(auth,u=>{let ok=u?.uid===uid;$('login').hidden=ok;$('controls').hidden=!ok;status(ok?'관리자 로그인 완료':'로그인 대기')});
- $('signin').onclick=async()=>{try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('password').value);$('password').value=''}catch(e){status(e.message)}};
+
+ onValue(path,s=>{
+  state=s.val()||{name:'',target:'',messages:[]};
+  draw(state);
+ },e=>status(e.message));
+
+ onAuthStateChanged(auth,u=>{
+  let ok=u?.uid===uid;
+  $('login').hidden=ok;
+  $('controls').hidden=!ok;
+  status(ok?'관리자 로그인 완료':'로그인 대기');
+ });
+
+ $('signin').onclick=async()=>{
+  try{
+   await signInWithEmailAndPassword(
+    auth,
+    $('email').value.trim(),
+    $('password').value
+   );
+   $('password').value='';
+  }catch(e){status(e.message)}
+ };
+
  $('signout').onclick=()=>signOut(auth);
- function makeLink(){let t=$('token').value.trim();if(!t)throw Error('OVERLAY_TOKEN 입력 필요');let u=new URL(location.pathname,location.origin);u.searchParams.set('overlay','1');u.hash=new URLSearchParams({token:t}).toString();$('link').href=u.href;$('overlayUrl').value=u.href;return u.href}
- $('makeLink').onclick=()=>{try{makeLink();$('overlayUrl').select();status('방송용 주소 생성 완료. 주소를 복사해 프리즘에 등록하세요.')}catch(e){status(e.message)}};
- $('link').onclick=e=>{try{makeLink()}catch(err){e.preventDefault();status(err.message)}};
- $('connect').onclick=async()=>{try{let v=vid($('video').value.trim()),t=$('token').value.trim();if(!t)throw Error('OVERLAY_TOKEN 입력 필요');let d=await call({action:'connect',videoId:v},t);await publish({...state,liveChatId:d.liveChatId,messages:[],since:Date.now()});makeLink();status('채팅 연결됨. 프리즘에서 수집합니다.')}catch(e){status(e.message)}};
- $('apply').onclick=async()=>{let rev=++revision,t=$('target').value.trim(),name=t;try{if(t.startsWith('@')){let k=$('api').value.trim();if(!k)throw Error('@핸들 검색용 유튜브 API 키를 입력하세요');let r=await fetch('https://www.googleapis.com/youtube/v3/channels?'+new URLSearchParams({part:'id,snippet',forHandle:t,key:k}));let j=await r.json();if(!r.ok)throw Error(j.error?.message||'핸들 검색 오류');if(!j.items?.length)throw Error('핸들을 찾지 못했습니다');t=j.items[0].id;name=j.items[0].snippet.title}if(!/^UC[A-Za-z0-9_-]{22}$/.test(t))throw Error('정확한 @핸들 또는 채널 ID를 입력하세요');if(rev===revision){await publish({...state,name,target:t,messages:[],since:Date.now()});status('현재 순서 적용 완료')}}catch(e){status(e.message)}};
- $('clear').onclick=async()=>{revision++;try{await publish({...state,name:'',target:'',messages:[],since:Date.now()})}catch(e){status(e.message)}};
- $('stop').onclick=async()=>{try{await publish({...state,liveChatId:'',messages:[],since:Date.now()});status('연결 중지')}catch(e){status(e.message)}};
+
+ function makeLink(){
+  let t=$('token').value.trim();
+  if(!t)throw Error('OVERLAY_TOKEN 입력 필요');
+
+  let u=new URL(location.pathname,location.origin);
+  u.searchParams.set('overlay','1');
+  u.hash=new URLSearchParams({token:t}).toString();
+
+  $('link').href=u.href;
+  $('overlayUrl').value=u.href;
+  return u.href;
+ }
+
+ $('makeLink').onclick=()=>{
+  try{
+   makeLink();
+   $('overlayUrl').select();
+   status('방송용 주소 생성 완료. 프리즘에 등록하세요.');
+  }catch(e){status(e.message)}
+ };
+
+ $('link').onclick=e=>{
+  try{makeLink()}
+  catch(err){
+   e.preventDefault();
+   status(err.message);
+  }
+ };
+
+ async function connectLive(auto){
+  try{
+   let t=$('token').value.trim();
+   if(!t)throw Error('OVERLAY_TOKEN 입력 필요');
+
+   $('autoConnect').disabled=true;
+   $('connect').disabled=true;
+
+   status('라이브 검색 중');
+
+   let d=await call(
+    auto
+     ?{action:'autoConnect'}
+     :{
+       action:'connect',
+       videoId:vid($('video').value.trim())
+      },
+    t
+   );
+
+   await publish({
+    ...state,
+    liveChatId:d.liveChatId,
+    messages:[],
+    since:Date.now()
+   });
+
+   makeLink();
+   status('채팅 연결됨: '+d.title);
+
+  }catch(e){
+   status(e.message);
+  }finally{
+   $('autoConnect').disabled=false;
+   $('connect').disabled=false;
+  }
+ }
+
+ $('autoConnect').onclick=()=>connectLive(true);
+ $('connect').onclick=()=>connectLive(false);
+
+ $('apply').onclick=async()=>{
+  let rev=++revision;
+
+  try{
+   let h=$('target').value.trim();
+   let t=$('token').value.trim();
+
+   if(!t)throw Error('OVERLAY_TOKEN 입력 필요');
+
+   let d=await call({
+    action:'resolve',
+    handle:h
+   },t);
+
+   if(rev===revision){
+    await publish({
+     ...state,
+     name:d.name,
+     target:d.channelId,
+     messages:[],
+     since:Date.now()
+    });
+
+    status('현재 순서 적용 완료');
+   }
+
+  }catch(e){status(e.message)}
+ };
+
+ $('clear').onclick=async()=>{
+  revision++;
+  try{
+   await publish({
+    ...state,
+    name:'',
+    target:'',
+    messages:[],
+    since:Date.now()
+   });
+   status('순서 초기화 완료');
+  }catch(e){status(e.message)}
+ };
+
+ $('stop').onclick=async()=>{
+  try{
+   await publish({
+    ...state,
+    liveChatId:'',
+    messages:[],
+    since:Date.now()
+   });
+   status('연결 중지');
+  }catch(e){status(e.message)}
+ };
+
 }else{
- const token=new URLSearchParams(location.hash.slice(1)).get('token')||'';
- let currentKey='',page='',messages=[],seen=new Set(),generation=0,active=false,delay=5000;
- function show(){draw({...state,messages})}
- function sync(){let k=JSON.stringify([state.liveChatId||'',state.target||'',state.since||0]);if(k!==currentKey){currentKey=k;generation++;page='';messages=[];seen.clear()}show()}
- onValue(path,s=>{state=s.val()||{};sync()},()=>{});
- async function poll(){if(active)return;active=true;try{if(!token){$('label').textContent='방송용 주소에 인증 정보가 없습니다';return}if(!state.liveChatId||!state.target)return;let g=generation;let r=await call({action:'chat',liveChatId:state.liveChatId,channelId:state.target,pageToken:page},token);delay=Math.max(5000,Number(r.pollingIntervalMillis)||5000);if(g!==generation)return;for(let m of r.messages||[]){if(!seen.has(m.id)){seen.add(m.id);messages.push(m.text)}}messages=messages.slice(-3);if(seen.size>2000)seen=new Set((r.messages||[]).map(m=>m.id));page=r.nextPageToken||page;show()}catch(e){$('label').textContent='채팅 연결 오류: '+e.message;delay=30000}finally{active=false;setTimeout(poll,delay)}}
+
+ const token=new URLSearchParams(
+  location.hash.slice(1)
+ ).get('token')||'';
+
+ let currentKey='';
+ let page='';
+ let messages=[];
+ let seen=new Set();
+ let generation=0;
+ let active=false;
+ let delay=5000;
+
+ function show(){
+  draw({...state,messages});
+ }
+
+ function sync(){
+  let k=JSON.stringify([
+   state.liveChatId||'',
+   state.target||'',
+   state.since||0
+  ]);
+
+  if(k!==currentKey){
+   currentKey=k;
+   generation++;
+   page='';
+   messages=[];
+   seen.clear();
+  }
+
+  show();
+ }
+
+ onValue(path,s=>{
+  state=s.val()||{};
+  sync();
+ },e=>{
+  $('label').textContent=e.message;
+ });
+
+ async function poll(){
+
+  if(active)return;
+  active=true;
+
+  try{
+
+   if(!token){
+    $('label').textContent='방송용 주소에 인증 정보가 없습니다';
+    return;
+   }
+
+   if(!state.liveChatId||!state.target)return;
+
+   let g=generation;
+
+   let r=await call({
+    action:'chat',
+    liveChatId:state.liveChatId,
+    channelId:state.target,
+    pageToken:page
+   },token);
+
+   delay=Math.max(
+    5000,
+    Number(r.pollingIntervalMillis)||5000
+   );
+
+   if(g!==generation)return;
+
+   for(let m of r.messages||[]){
+
+    if(
+     !seen.has(m.id)&&
+     (!m.publishedAt||
+      Date.parse(m.publishedAt)>=Number(state.since||0))
+    ){
+     seen.add(m.id);
+     messages.push(m.text);
+    }
+
+   }
+
+   messages=messages.slice(-3);
+
+   if(seen.size>2000){
+    seen=new Set((r.messages||[]).map(m=>m.id));
+   }
+
+   page=r.nextPageToken||page;
+
+   show();
+
+  }catch(e){
+
+   $('label').textContent='채팅 연결 오류: '+e.message;
+   delay=30000;
+
+  }finally{
+
+   active=false;
+   setTimeout(poll,delay);
+
+  }
+ }
+
  poll();
 }
-</script></html>
+</script>
+</body>
+</html>
