@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>집찾사 관리자 V5</title>
+
+<style>
+body{
+ margin:0;
+ padding:15px;
+ background:#f1f1f1;
+ font: bold 17px system-ui;
+ color:#222;
+}
+main{
+ max-width:500px;
+ margin:auto;
+}
+section{
+ background:white;
+ padding:18px;
+ border-radius:14px;
+ margin-bottom:15px;
+}
+h2{margin-top:0}
+input,button{
+ box-sizing:border-box;
+ width:100%;
+ padding:14px;
+ margin:6px 0;
+ font-size:16px;
+ border-radius:8px;
+}
+input{
+ border:1px solid #ccc;
+}
+button{
+ background:#3045a5;
+ color:white;
+ border:0;
+ font-weight:bold;
+ cursor:pointer;
+}
+button:disabled{opacity:.5}
+#name{
+ background:#302047;
+ color:#ffdb38;
+ font-size:32px;
+ text-align:center;
+ padding:22px;
+ border-radius:10px;
+}
+#status{
+ overflow-wrap:anywhere;
+ line-height:1.6;
+}
+small{color:#777}
+a{color:#3045a5}
+[hidden]{display:none!important}
+</style>
+</head>
+
+<body>
+<main>
+
+<section>
+<h2>집찾사 관리자 V5</h2>
+<div id="name">대기 중</div>
+<p>고정 채널: @집게를찾는사람들</p>
+</section>
+
+<section id="login">
+<input id="email" type="email"
+placeholder="관리자 이메일">
+
+<input id="password" type="password"
+placeholder="관리자 비밀번호">
+
+<button id="signin">로그인</button>
+</section>
+
+<section id="controls" hidden>
+
+<input id="token" type="password"
+placeholder="Cloudflare OVERLAY_TOKEN">
+
+<button id="autoConnect">
+현재 라이브 자동 연결
+</button>
+
+<details>
+<summary>수동 연결 (일부 공개 방송)</summary>
+
+<input id="video"
+placeholder="유튜브 라이브 주소">
+
+<button id="connect">
+수동 채팅 연결
+</button>
+</details>
+
+<hr>
+
+<input id="target"
+placeholder="@핸들 또는 채널 ID">
+
+<button id="apply">현재 순서 적용</button>
+
+<button id="clear">순서 초기화</button>
+
+<hr>
+
+<button id="makeLink">
+방송용 주소 만들기
+</button>
+
+<input id="overlayUrl" readonly
+placeholder="방송용 주소">
+
+<button id="copyLink">
+방송용 주소 복사
+</button>
+
+<p>
+<a id="link" target="_blank"
+rel="noopener noreferrer">
+방송용 화면 열기
+</a>
+</p>
+
+<hr>
+
+<button id="stop">채팅 연결 중지</button>
+
+<button id="signout">로그아웃</button>
+
+</section>
+
+<section>
+<div id="status">로그인 대기</div>
+</section>
+
+</main>
+
+<script type="module">
+
+import {initializeApp} from
+'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+
+import {
+ getAuth,
+ signInWithEmailAndPassword,
+ onAuthStateChanged,
+ signOut
+} from
+'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+
+import {
+ getDatabase,
+ ref,
+ onValue,
+ update
+} from
+'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+
+const app=initializeApp({
+ apiKey:'AIzaSyBcbF7EsjL37BOULfG4-fuzaT18AizbtYo',
+ authDomain:'alpine-listener-481023-n8.firebaseapp.com',
+ databaseURL:'https://alpine-listener-481023-n8-default-rtdb.asia-southeast1.firebasedatabase.app',
+ projectId:'alpine-listener-481023-n8',
+ storageBucket:'alpine-listener-481023-n8.firebasestorage.app',
+ messagingSenderId:'160171694098',
+ appId:'1:160171694098:web:57d73f623485fa27afa0cb'
+});
+
+const auth=getAuth(app);
+const db=getDatabase(app);
+const path=ref(db,'overlay');
+
+const uid='DEpQLgQsnEZjp45i3R6Xmjm3Vm62';
+
+const server=
+'https://jipchat-server.jkm4088.workers.dev';
+
+const $=id=>document.getElementById(id);
+
+let state={};
+
+function status(t){
+ $('status').textContent=t;
+}
+
+onValue(path,s=>{
+ state=s.val()||{};
+ $('name').textContent=
+ state.name||'대기 중';
+},e=>status(e.message));
+
+onAuthStateChanged(auth,u=>{
+ const ok=u?.uid===uid;
+
+ $('login').hidden=ok;
+ $('controls').hidden=!ok;
+
+ status(ok
+ ?'관리자 로그인 완료'
+ :'로그인 대기');
+});
+
+$('signin').onclick=async()=>{
+ try{
+  await signInWithEmailAndPassword(
+   auth,
+   $('email').value.trim(),
+   $('password').value
+  );
+  $('password').value='';
+ }catch(e){
+  status(e.message);
+ }
+};
+
+$('signout').onclick=()=>{
+ $('token').value='';
+ $('overlayUrl').value='';
+ signOut(auth);
+};
+
+async function publish(data){
+
+ if(auth.currentUser?.uid!==uid)
+  throw Error('관리자 로그인 필요');
+
+ await update(path,data);
+}
+
+function getToken(){
+ let t=$('token').value.trim();
+
+ if(!t)
+  throw Error('OVERLAY_TOKEN 입력 필요');
+
+ return t;
+}
+
+async function call(body){
+
+ const r=await fetch(server,{
+  method:'POST',
+  headers:{
+   'Content-Type':'application/json',
+   'Authorization':'Bearer '+getToken()
+  },
+  body:JSON.stringify(body)
+ });
+
+ const d=await r.json();
+
+ if(!r.ok)
+  throw Error(d.error||'HTTP '+r.status);
+
+ return d;
+}
+
+function videoId(v){
+
+ try{
+  let u=new URL(v);
+
+  return u.searchParams.get('v')
+  ||u.pathname.split('/').filter(Boolean).pop();
+
+ }catch{
+  return v;
+ }
+}
+
+function makeLink(){
+
+ const u=new URL(
+  'overlay.html',
+  location.href
+ );
+
+ u.hash=new URLSearchParams({
+  token:getToken()
+ }).toString();
+
+ $('overlayUrl').value=u.href;
+ $('link').href=u.href;
+
+ return u.href;
+}
+
+$('makeLink').onclick=()=>{
+ try{
+  makeLink();
+  status('V5 방송용 주소 생성 완료');
+ }catch(e){
+  status(e.message);
+ }
+};
+
+$('copyLink').onclick=async()=>{
+ try{
+  let u=makeLink();
+
+  await navigator.clipboard.writeText(u);
+
+  status('방송용 주소 복사 완료');
+
+ }catch(e){
+
+  $('overlayUrl').focus();
+  $('overlayUrl').select();
+
+  status('주소를 직접 복사해주세요');
+ }
+};
+
+$('link').onclick=e=>{
+ try{
+  makeLink();
+ }catch(err){
+  e.preventDefault();
+  status(err.message);
+ }
+};
+
+async function connectLive(auto){
+
+ try{
+
+  $('autoConnect').disabled=true;
+  $('connect').disabled=true;
+
+  status('유튜브 방송 연결 중');
+
+  let d=await call(auto
+   ?{action:'autoConnect'}
+   :{
+    action:'connect',
+    videoId:videoId(
+     $('video').value.trim()
+    )
+   }
+  );
+
+  if(!d.liveChatId)
+   throw Error('라이브 채팅 ID 없음');
+
+  await publish({
+   liveChatId:d.liveChatId,
+   videoId:d.videoId||'',
+   messages:[],
+   since:Date.now()
+  });
+
+  makeLink();
+
+  status('채팅 연결 성공: '+(d.title||'라이브'));
+
+ }catch(e){
+
+  status('연결 실패: '+e.message);
+
+ }finally{
+
+  $('autoConnect').disabled=false;
+  $('connect').disabled=false;
+
+ }
+}
+
+$('autoConnect').onclick=()=>
+connectLive(true);
+
+$('connect').onclick=()=>
+connectLive(false);
+
+$('apply').onclick=async()=>{
+
+ try{
+
+  if(!state.liveChatId)
+   throw Error('먼저 라이브 방송을 연결하세요');
+
+  let h=$('target').value.trim();
+
+  if(!h)
+   throw Error('시청자 아이디를 입력하세요');
+
+  let d=await call({
+   action:'resolve',
+   handle:h
+  });
+
+  await publish({
+   name:d.name,
+   target:d.channelId,
+   messages:[],
+   since:Date.now()
+  });
+
+  status('현재 순서 적용 완료: '+d.name);
+
+ }catch(e){
+
+  status(e.message);
+
+ }
+};
+
+$('clear').onclick=async()=>{
+ try{
+
+  await publish({
+   name:'',
+   target:'',
+   messages:[],
+   since:Date.now()
+  });
+
+  status('순서 초기화 완료');
+
+ }catch(e){
+  status(e.message);
+ }
+};
+
+$('stop').onclick=async()=>{
+ try{
+
+  await publish({
+   liveChatId:'',
+   messages:[],
+   since:Date.now()
+  });
+
+  status('채팅 연결 중지 완료');
+
+ }catch(e){
+  status(e.message);
+ }
+};
+
+</script>
+</body>
+</html>
