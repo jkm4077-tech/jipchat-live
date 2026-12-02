@@ -3,56 +3,91 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>집찾사 방송용 V5</title>
+<title>집찾사 방송용 V6</title>
 
 <style>
-body{
+:root{
+ --name-size:40px;
+ --clock-size:24px;
+ --chat-size:36px;
+}
+
+html,body{
  margin:0;
+ padding:0;
+ width:100%;
  background:transparent;
- font:bold 18px system-ui;
  color:white;
+ font-family:system-ui,sans-serif;
+ font-weight:bold;
 }
+
 main{
- max-width:440px;
- margin:10px;
+ width:100%;
+ max-width:none;
+ box-sizing:border-box;
+ padding:8px;
 }
+
 header,article{
- padding:16px;
+ box-sizing:border-box;
+ width:100%;
+ padding:12px;
  border-radius:12px;
  background:#181820e8;
 }
+
 header{
  text-align:center;
  background:linear-gradient(110deg,#352068,#302027);
 }
+
 #name{
- font-size:34px;
+ font-size:var(--name-size);
  color:#ffdb38;
  overflow-wrap:anywhere;
 }
+
 #clock{
+ font-size:var(--clock-size);
  text-align:center;
- padding:12px;
- text-shadow:1px 1px 4px black;
-}
-small{color:#e9d34d}
-#chat div{
+ padding:10px 0;
+ text-shadow:2px 2px 4px black;
  overflow-wrap:anywhere;
+}
+
+small{
+ font-size:18px;
+ color:#e9d34d;
+}
+
+#chat,#chat div{
+ font-size:var(--chat-size);
+ line-height:1.4;
+ overflow-wrap:anywhere;
+}
+
+#chat div{
  margin:8px 0;
 }
+
 #diagnostic{
  font-size:14px;
  background:#222d;
- margin:10px;
  padding:8px;
+ margin-top:8px;
  border-radius:6px;
 }
-[hidden]{display:none!important}
+
+[hidden]{
+ display:none!important;
+}
 </style>
 </head>
 
 <body>
 <main>
+
 <header>
 <small>현재 순서</small>
 <div id="name">대기 중</div>
@@ -66,13 +101,20 @@ small{color:#e9d34d}
 </article>
 
 <div id="diagnostic" hidden></div>
+<div id="debug" hidden></div>
+
 </main>
 
 <script type="module">
+
 import {initializeApp} from
 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 
-import {getDatabase,ref,onValue} from
+import {
+ getDatabase,
+ ref,
+ onValue
+} from
 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 
 const app=initializeApp({
@@ -87,14 +129,18 @@ const app=initializeApp({
 
 const db=getDatabase(app);
 const path=ref(db,'overlay');
+
 const $=id=>document.getElementById(id);
 
 const server=
 'https://jipchat-server.jkm4088.workers.dev';
 
-const token=
-new URLSearchParams(location.search).get('token')
-||new URLSearchParams(location.hash.slice(1)).get('token')
+const params=new URLSearchParams(location.search);
+
+const token=params.get('token')
+||new URLSearchParams(
+ location.hash.slice(1)
+).get('token')
 ||'';
 
 let state={};
@@ -107,7 +153,8 @@ let active=false;
 let delay=5000;
 
 function tick(){
- let parts=new Intl.DateTimeFormat('ko-KR',{
+
+ const parts=new Intl.DateTimeFormat('ko-KR',{
   timeZone:'Asia/Seoul',
   year:'numeric',
   month:'2-digit',
@@ -119,24 +166,77 @@ function tick(){
   hourCycle:'h23'
  }).formatToParts(new Date());
 
- let p=Object.fromEntries(
+ const p=Object.fromEntries(
   parts.map(x=>[x.type,x.value])
  );
 
  $('clock').textContent=
  `${p.year}.${p.month}.${p.day} (${p.weekday}) ${p.hour}:${p.minute}:${p.second}`;
+
 }
 
 tick();
 setInterval(tick,250);
 
 function diag(t){
+
  $('diagnostic').textContent=t;
  $('diagnostic').hidden=!t;
+
+}
+
+function validSize(value,fallback){
+
+ let n=Number(value);
+
+ if(!Number.isFinite(n)||n<=0)
+  n=fallback;
+
+ return Math.max(12,Math.min(150,n));
+
+}
+
+function applySizes(){
+
+ const s=state.style||{};
+
+ const name=validSize(s.name,40);
+ const clock=validSize(s.clock,24);
+ const chat=validSize(s.chat,36);
+
+ const root=document.documentElement;
+
+ root.style.setProperty(
+  '--name-size',name+'px'
+ );
+
+ root.style.setProperty(
+  '--clock-size',clock+'px'
+ );
+
+ root.style.setProperty(
+  '--chat-size',chat+'px'
+ );
+
+ $('name').style.fontSize=name+'px';
+ $('clock').style.fontSize=clock+'px';
+ $('chat').style.fontSize=chat+'px';
+
+ if(params.has('debug')){
+
+  $('debug').hidden=false;
+
+  $('debug').textContent=
+  `V6 | 닉네임 ${name}px | 시간 ${clock}px | 채팅 ${chat}px`;
+
+ }
+
 }
 
 function show(){
- $('name').textContent=state.name||'대기 중';
+
+ $('name').textContent=
+ state.name||'대기 중';
 
  $('label').textContent=state.name
  ?state.name+' 님의 채팅'
@@ -144,28 +244,38 @@ function show(){
 
  $('chat').replaceChildren(
  ...messages.map(m=>{
-  let d=document.createElement('div');
+
+  const d=document.createElement('div');
+
   d.textContent=m;
+
   return d;
+
  })
  );
+
+ applySizes();
+
 }
 
 onValue(path,s=>{
+
  state=s.val()||{};
 
- let k=JSON.stringify([
+ const k=JSON.stringify([
   state.liveChatId||'',
   state.target||'',
   state.since||0
  ]);
 
  if(k!==currentKey){
+
   currentKey=k;
   generation++;
   page='';
   messages=[];
   seen.clear();
+
  }
 
  show();
@@ -175,39 +285,52 @@ onValue(path,s=>{
 async function poll(){
 
  if(active)return;
+
  active=true;
 
  try{
 
   if(!token){
+
    diag('방송용 토큰이 없습니다');
    return;
+
   }
 
   if(!state.liveChatId){
+
    diag('방송 연결 대기 중');
    return;
+
   }
 
   if(!state.target){
+
    diag('시청자 지정 대기 중');
    return;
+
   }
 
-  let g=generation;
+  const g=generation;
 
   const r=await fetch(server,{
+
    method:'POST',
+
    headers:{
     'Content-Type':'application/json',
     'Authorization':'Bearer '+token
    },
+
    body:JSON.stringify({
+
     action:'chat',
     liveChatId:state.liveChatId,
     channelId:state.target,
     pageToken:page
+
    })
+
   });
 
   const d=await r.json();
@@ -222,15 +345,17 @@ async function poll(){
 
   if(g!==generation)return;
 
-  for(let m of d.messages||[]){
+  for(const m of d.messages||[]){
 
    if(
     !seen.has(m.id)&&
     (!m.publishedAt||
-    Date.parse(m.publishedAt)>=Number(state.since||0))
+     Date.parse(m.publishedAt)>=Number(state.since||0))
    ){
+
     seen.add(m.id);
     messages.push(m.text);
+
    }
 
   }
@@ -238,9 +363,11 @@ async function poll(){
   messages=messages.slice(-3);
 
   if(seen.size>2000){
+
    seen=new Set(
     (d.messages||[]).map(m=>m.id)
    );
+
   }
 
   page=d.nextPageToken||page;
@@ -259,9 +386,12 @@ async function poll(){
   setTimeout(poll,delay);
 
  }
+
 }
 
+applySizes();
 poll();
+
 </script>
 </body>
 </html>
