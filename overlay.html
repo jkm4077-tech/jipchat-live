@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>집찾사 방송용 V5</title>
+
+<style>
+body{
+ margin:0;
+ background:transparent;
+ font:bold 18px system-ui;
+ color:white;
+}
+main{
+ max-width:440px;
+ margin:10px;
+}
+header,article{
+ padding:16px;
+ border-radius:12px;
+ background:#181820e8;
+}
+header{
+ text-align:center;
+ background:linear-gradient(110deg,#352068,#302027);
+}
+#name{
+ font-size:34px;
+ color:#ffdb38;
+ overflow-wrap:anywhere;
+}
+#clock{
+ text-align:center;
+ padding:12px;
+ text-shadow:1px 1px 4px black;
+}
+small{color:#e9d34d}
+#chat div{
+ overflow-wrap:anywhere;
+ margin:8px 0;
+}
+#diagnostic{
+ font-size:14px;
+ background:#222d;
+ margin:10px;
+ padding:8px;
+ border-radius:6px;
+}
+[hidden]{display:none!important}
+</style>
+</head>
+
+<body>
+<main>
+<header>
+<small>현재 순서</small>
+<div id="name">대기 중</div>
+</header>
+
+<div id="clock"></div>
+
+<article>
+<small id="label">현재 순서 채팅</small>
+<div id="chat"></div>
+</article>
+
+<div id="diagnostic" hidden></div>
+</main>
+
+<script type="module">
+import {initializeApp} from
+'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+
+import {getDatabase,ref,onValue} from
+'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+
+const app=initializeApp({
+ apiKey:'AIzaSyBcbF7EsjL37BOULfG4-fuzaT18AizbtYo',
+ authDomain:'alpine-listener-481023-n8.firebaseapp.com',
+ databaseURL:'https://alpine-listener-481023-n8-default-rtdb.asia-southeast1.firebasedatabase.app',
+ projectId:'alpine-listener-481023-n8',
+ storageBucket:'alpine-listener-481023-n8.firebasestorage.app',
+ messagingSenderId:'160171694098',
+ appId:'1:160171694098:web:57d73f623485fa27afa0cb'
+});
+
+const db=getDatabase(app);
+const path=ref(db,'overlay');
+const $=id=>document.getElementById(id);
+
+const server=
+'https://jipchat-server.jkm4088.workers.dev';
+
+const token=
+new URLSearchParams(location.search).get('token')
+||new URLSearchParams(location.hash.slice(1)).get('token')
+||'';
+
+let state={};
+let currentKey='';
+let page='';
+let messages=[];
+let seen=new Set();
+let generation=0;
+let active=false;
+let delay=5000;
+
+function tick(){
+ let parts=new Intl.DateTimeFormat('ko-KR',{
+  timeZone:'Asia/Seoul',
+  year:'numeric',
+  month:'2-digit',
+  day:'2-digit',
+  weekday:'short',
+  hour:'2-digit',
+  minute:'2-digit',
+  second:'2-digit',
+  hourCycle:'h23'
+ }).formatToParts(new Date());
+
+ let p=Object.fromEntries(
+  parts.map(x=>[x.type,x.value])
+ );
+
+ $('clock').textContent=
+ `${p.year}.${p.month}.${p.day} (${p.weekday}) ${p.hour}:${p.minute}:${p.second}`;
+}
+
+tick();
+setInterval(tick,250);
+
+function diag(t){
+ $('diagnostic').textContent=t;
+ $('diagnostic').hidden=!t;
+}
+
+function show(){
+ $('name').textContent=state.name||'대기 중';
+
+ $('label').textContent=state.name
+ ?state.name+' 님의 채팅'
+ :'현재 순서 채팅';
+
+ $('chat').replaceChildren(
+ ...messages.map(m=>{
+  let d=document.createElement('div');
+  d.textContent=m;
+  return d;
+ })
+ );
+}
+
+onValue(path,s=>{
+ state=s.val()||{};
+
+ let k=JSON.stringify([
+  state.liveChatId||'',
+  state.target||'',
+  state.since||0
+ ]);
+
+ if(k!==currentKey){
+  currentKey=k;
+  generation++;
+  page='';
+  messages=[];
+  seen.clear();
+ }
+
+ show();
+
+},e=>diag('Firebase 오류: '+e.message));
+
+async function poll(){
+
+ if(active)return;
+ active=true;
+
+ try{
+
+  if(!token){
+   diag('방송용 토큰이 없습니다');
+   return;
+  }
+
+  if(!state.liveChatId){
+   diag('방송 연결 대기 중');
+   return;
+  }
+
+  if(!state.target){
+   diag('시청자 지정 대기 중');
+   return;
+  }
+
+  let g=generation;
+
+  const r=await fetch(server,{
+   method:'POST',
+   headers:{
+    'Content-Type':'application/json',
+    'Authorization':'Bearer '+token
+   },
+   body:JSON.stringify({
+    action:'chat',
+    liveChatId:state.liveChatId,
+    channelId:state.target,
+    pageToken:page
+   })
+  });
+
+  const d=await r.json();
+
+  if(!r.ok)
+   throw Error(d.error||'HTTP '+r.status);
+
+  delay=Math.max(
+   5000,
+   Number(d.pollingIntervalMillis)||5000
+  );
+
+  if(g!==generation)return;
+
+  for(let m of d.messages||[]){
+
+   if(
+    !seen.has(m.id)&&
+    (!m.publishedAt||
+    Date.parse(m.publishedAt)>=Number(state.since||0))
+   ){
+    seen.add(m.id);
+    messages.push(m.text);
+   }
+
+  }
+
+  messages=messages.slice(-3);
+
+  if(seen.size>2000){
+   seen=new Set(
+    (d.messages||[]).map(m=>m.id)
+   );
+  }
+
+  page=d.nextPageToken||page;
+
+  show();
+  diag('');
+
+ }catch(e){
+
+  diag('채팅 연결 오류: '+e.message);
+  delay=30000;
+
+ }finally{
+
+  active=false;
+  setTimeout(poll,delay);
+
+ }
+}
+
+poll();
+</script>
+</body>
+</html>
