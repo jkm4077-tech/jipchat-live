@@ -1,9 +1,11 @@
+
 <!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>집찾사 통합 관리자 V8.5</title>
+<title>집찾사 통합 관리자 V8.6</title>
+
 <style>
 body{margin:0;padding:14px;background:#f1f1f5;color:#222;font:bold 16px system-ui}
 main{max-width:550px;margin:auto}
@@ -28,17 +30,18 @@ button:disabled{opacity:.5}
 summary{cursor:pointer}
 #chatStatus{font-size:14px;color:#16834b;overflow-wrap:anywhere}
 </style>
-</head>
 
+</head>
 <body>
 <main>
 
 <section>
-<h2>집찾사 통합 관리자 V8.5</h2>
+<h2>집찾사 통합 관리자 V8.6</h2>
 <p>펀네이션 계좌 후원 연동</p>
 <p class="hint">
-일부 공개 · 전체 공개 라이브 채팅 연결
-<br>현재 진행자 및 다음 대기자 점수 표시
+자동 대기열 재연결 지원<br>
+일부 공개 · 전체 공개 라이브 채팅 연결<br>
+현재 진행자 및 다음 대기자 점수 표시
 </p>
 </section>
 
@@ -59,6 +62,11 @@ summary{cursor:pointer}
 <label style="display:block;font-size:14px">
 <input id="rememberTokens" type="checkbox" style="width:auto">
 이 개인 기기에 토큰 저장
+</label>
+
+<label style="display:block;font-size:14px">
+<input id="autoResume" type="checkbox" style="width:auto" checked>
+로그인 및 새로고침 시 자동 연결
 </label>
 
 <button id="saveTokens" class="gray">토큰 저장</button>
@@ -171,9 +179,11 @@ summary{cursor:pointer}
 <tbody id="historyRows"></tbody>
 
 </table>
+
 </div>
 
 <button id="historyMore" hidden>다음 100건 보기</button>
+
 <p id="historyStatus" class="hint"></p>
 
 </details>
@@ -297,8 +307,14 @@ let lastKey='';
 let timer=null;
 let overlay={};
 let session=0;
+let firebaseReady=false;
+let manuallyStopped=false;
 
 const tokenKey='jipchat.v81.tokens.'+uid;
+
+const autoKey='jipchat.v86.auto.'+uid;
+
+const channelCache=new Map();
 
 function status(t){
 $('status').textContent=t;
@@ -313,7 +329,25 @@ const n=Number(value);
 return Number.isSafeInteger(n)&&n>=0?n:0;
 }
 
-// Firebase 상태 동기화
+function hasTokens(){
+
+return Boolean(
+$('adminToken').value.trim()&&
+$('overlayToken').value.trim()
+);
+
+}
+
+function updateButtons(){
+
+$('start').disabled=running;
+$('stop').disabled=!running;
+
+$('start').textContent=running
+?'자동 대기열 연결 중'
+:'자동 대기열 연결 시작';
+
+}
 
 async function publish(values){
 
@@ -323,11 +357,11 @@ overlay={...overlay,...values};
 
 }
 
-// Firebase 실시간 연결
-
 onValue(path,s=>{
 
 overlay=s.val()||{};
+
+firebaseReady=true;
 
 $('liveStatus').textContent=
 overlay.liveChatId?'방송 연결됨':'방송 연결 안 됨';
@@ -349,9 +383,11 @@ $(k+'Value').textContent=n+'px';
 
 }
 
+maybeAutoStart();
+
 },e=>status(e.message));
 
-// 관리자 로그인
+// 관리자 자동 로그인 및 대기열 자동 재연결
 
 onAuthStateChanged(auth,u=>{
 
@@ -365,13 +401,24 @@ if(!ok){
 running=false;
 session++;
 clearInterval(timer);
+clearTokenFields();
+updateButtons();
 
 }
 
 status(ok?'관리자 로그인 완료':'로그인 대기');
 
-if(ok)restoreTokens();
-else clearTokenFields();
+if(ok){
+
+manuallyStopped=false;
+
+restoreAutoSetting();
+
+restoreTokens();
+
+maybeAutoStart();
+
+}
 
 });
 
@@ -432,8 +479,15 @@ signal:controller.signal
 
 const d=await r.json();
 
-if(!r.ok||d.ok===false)
-throw Error(d.error||'서버 연결 실패');
+if(!r.ok||d.ok===false){
+
+throw Error(
+typeof d.error==='string'
+?d.error
+:d.error?.message||'서버 연결 실패'
+);
+
+}
 
 return d;
 
@@ -471,7 +525,7 @@ body
 const money=n=>
 Number(n).toLocaleString('ko-KR')+'원';
 
-// 유튜브 핸들 정리
+// 유튜브 핸들 자동 정리
 
 function normalizeHandle(value){
 
@@ -508,7 +562,7 @@ return h?'@'+h:'';
 
 }
 
-// 채널 ID 확인
+// 유튜브 채널 ID 자동 검색
 
 async function resolveChannel(value){
 
@@ -528,6 +582,14 @@ name:handle
 
 }
 
+const cacheKey=handle.toLowerCase();
+
+if(channelCache.has(cacheKey)){
+
+return channelCache.get(cacheKey);
+
+}
+
 const d=await chatCall({
 
 action:'resolve',
@@ -538,11 +600,13 @@ handle
 if(!d.channelId)
 throw Error('유튜브 핸들을 찾을 수 없습니다: '+handle);
 
+channelCache.set(cacheKey,d);
+
 return d;
 
 }
 
-// 방송용 대기자 및 점수
+// 대기자 및 점수 표시
 
 async function syncWaiting(data,s){
 
@@ -592,13 +656,13 @@ waitingTotal:total
 if(running&&s===session){
 
 $('queueStatus').textContent=
-'방송용 대기 명단 및 점수 동기화 · '+total+'명';
+'자동 대기열 정상 연결 · 대기 '+total+'명';
 
 }
 
 }
 
-// V8.5 현재 진행자 연결
+// 현재 진행자 자동 연결
 
 async function syncCurrent(person,s){
 
@@ -640,7 +704,9 @@ const displayName=String(person.sender||'').trim();
 
 const points=pointsOf(person.amount);
 
-const handle=person.youtube_handle||person.sender;
+const handle=normalizeHandle(
+person.youtube_handle||person.sender
+);
 
 const liveId=overlay.liveChatId||'';
 
@@ -651,8 +717,6 @@ handle,
 liveId
 
 ].join(':');
-
-// 이미 연결된 사람은 채팅 초기화하지 않음
 
 if(lastKey===key){
 
@@ -675,8 +739,6 @@ currentPoints:points
 if(overlay.target||!liveId)return;
 
 }
-
-// 실패 후 30초 이내 중복 요청 방지
 
 if(
 
@@ -705,7 +767,7 @@ return;
 
 }
 
-// 입금자 이름 및 점수를 먼저 표시
+// 순서 변경 즉시 이름과 점수 변경
 
 await publish({
 
@@ -716,6 +778,8 @@ messages:[],
 since:Date.now()
 
 });
+
+if(!running||s!==session)return;
 
 if(!liveId){
 
@@ -729,7 +793,7 @@ return;
 
 }
 
-chatStatus('유튜브 핸들 확인 중: '+handle);
+chatStatus('유튜브 핸들 자동 확인 중: '+handle);
 
 try{
 
@@ -738,8 +802,6 @@ const d=await resolveChannel(handle);
 if(!running||s!==session)return;
 
 if((overlay.liveChatId||'')!==liveId)return;
-
-// 중요: 유튜브 채널 이름으로 덮어쓰지 않음
 
 await publish({
 
@@ -759,7 +821,7 @@ lastKey=key;
 failedKey='';
 
 chatStatus(
-'채팅 대상 연결 완료: '+normalizeHandle(handle)
+'채팅 대상 자동 연결 완료: '+handle
 );
 
 status(
@@ -783,7 +845,7 @@ status(
 
 }
 
-// 관리자 대기 명단
+// 관리자 화면 대기자 명단
 
 function render(data){
 
@@ -857,11 +919,17 @@ $('queue').textContent=
 
 }
 
-// 대기열 갱신
+// 대기열 연결 및 갱신
 
 async function runTask(task){
 
-if(busy)return;
+if(busy){
+
+status('처리 중입니다.');
+
+return false;
+
+}
 
 busy=true;
 
@@ -871,9 +939,19 @@ try{
 
 const data=await task();
 
-if(s!==session)return;
+if(s!==session)return false;
 
 render(data);
+
+try{
+
+await syncCurrent(current,s);
+
+}catch(e){
+
+chatStatus('채팅 대기 중 · '+e.message);
+
+}
 
 try{
 
@@ -886,19 +964,16 @@ $('queueStatus').textContent=
 
 }
 
-try{
-
-await syncCurrent(current,s);
-
-}catch(e){
-
-chatStatus('채팅 대기 중 · '+e.message);
-
-}
+return true;
 
 }catch(e){
 
 status('오류: '+e.message);
+
+$('queueStatus').textContent=
+'대기열 연결 오류 · 자동 재시도';
+
+return false;
 
 }finally{
 
@@ -908,22 +983,82 @@ busy=false;
 
 }
 
-const refresh=()=>runTask(
+const refresh=()=>{
+
+if(busy)return;
+
+return runTask(
 
 ()=>queueCall({action:'list'})
 
 );
 
+};
+
+// 자동 연결 설정
+
+function restoreAutoSetting(){
+
+try{
+
+$('autoResume').checked=
+localStorage.getItem(autoKey)!=='0';
+
+}catch{
+
+$('autoResume').checked=true;
+
+}
+
+}
+
+function saveAutoSetting(){
+
+try{
+
+localStorage.setItem(
+
+autoKey,
+
+$('autoResume').checked?'1':'0'
+
+);
+
+}catch{}
+
+}
+
+$('autoResume').onchange=()=>{
+
+saveAutoSetting();
+
+if($('autoResume').checked){
+
+manuallyStopped=false;
+
+maybeAutoStart();
+
+}
+
+};
+
 // 자동 대기열 시작
 
-$('start').onclick=async()=>{
+async function startQueue(){
 
-if(
+if(running||busy)return;
 
-!$('adminToken').value.trim()||
-!$('overlayToken').value.trim()
+if(auth.currentUser?.uid!==uid)return;
 
-){
+if(!firebaseReady){
+
+status('Firebase 연결 확인 중');
+
+return;
+
+}
+
+if(!hasTokens()){
 
 status('인증키 두 개를 모두 입력하세요');
 
@@ -931,17 +1066,24 @@ return;
 
 }
 
-if(busy)return;
-
 if($('rememberTokens').checked)
-saveTokens();
+saveTokens(false);
+
+manuallyStopped=false;
 
 running=true;
+
 session++;
+
 lastKey='';
 failedKey='';
 
 clearInterval(timer);
+
+updateButtons();
+
+$('queueStatus').textContent=
+'자동 대기열 연결 중';
 
 status('자동 대기열 연결 시작');
 
@@ -955,17 +1097,111 @@ timer=setInterval(refresh,5000);
 
 }
 
+}
+
+// 로그인 또는 새로고침 후 자동 시작
+
+function maybeAutoStart(){
+
+if(
+
+auth.currentUser?.uid===uid&&
+
+firebaseReady&&
+
+$('autoResume').checked&&
+
+hasTokens()&&
+
+!running&&
+
+!busy&&
+
+!manuallyStopped
+
+){
+
+startQueue();
+
+}
+
+}
+
+$('start').onclick=()=>{
+
+manuallyStopped=false;
+
+startQueue();
+
 };
+
+// 화면으로 복귀했을 때 자동 갱신
+
+document.addEventListener(
+
+'visibilitychange',
+
+()=>{
+
+if(document.visibilityState==='visible'){
+
+if(running){
+
+refresh();
+
+}else{
+
+maybeAutoStart();
+
+}
+
+}
+
+}
+
+);
+
+window.addEventListener('pageshow',()=>{
+
+if(running){
+
+refresh();
+
+}else{
+
+maybeAutoStart();
+
+}
+
+});
+
+window.addEventListener('online',()=>{
+
+if(running){
+
+refresh();
+
+}else{
+
+maybeAutoStart();
+
+}
+
+});
 
 // 자동 대기열 중지
 
 async function stopQueue(){
+
+manuallyStopped=true;
 
 running=false;
 
 session++;
 
 clearInterval(timer);
+
+updateButtons();
 
 try{
 
@@ -993,7 +1229,7 @@ lastKey='';
 failedKey='';
 
 $('queueStatus').textContent=
-'방송용 대기 명단 및 점수 숨김';
+'자동 대기열 연결 중지';
 
 chatStatus('채팅 대기 중');
 
@@ -1024,38 +1260,55 @@ status('자동 대기열 연결 중지');
 
 $('refresh').onclick=refresh;
 
-// 게임 끝남
+// 다음 입금자 자동 전환
 
-$('finish').onclick=()=>{
+$('finish').onclick=async()=>{
 
-if(current){
+if(!current||busy)return;
 
-runTask(()=>queueCall({
+if(!running){
 
-action:'finish',
-id:current.id
-
-}));
+await startQueue();
 
 }
 
-};
+if(!running||!current)return;
 
-// 채팅 다시 연결
-
-$('retry').onclick=()=>{
-
-if(busy){
-
-status('처리 중입니다. 다시 눌러주세요');
-return;
-
-}
+const id=current.id;
 
 lastKey='';
 failedKey='';
 
-refresh();
+await runTask(()=>queueCall({
+
+action:'finish',
+
+id
+
+}));
+
+};
+
+// 현재 채팅 다시 연결
+
+$('retry').onclick=async()=>{
+
+if(busy)return;
+
+channelCache.clear();
+
+lastKey='';
+failedKey='';
+
+if(!running){
+
+await startQueue();
+
+}else{
+
+await refresh();
+
+}
 
 };
 
@@ -1088,6 +1341,8 @@ return;
 }
 
 if(!handle)return;
+
+channelCache.delete(handle.toLowerCase());
 
 lastKey='';
 failedKey='';
@@ -1134,7 +1389,7 @@ id:person.id
 
 // 수동 대기자 추가
 
-$('addManual').onclick=()=>{
+$('addManual').onclick=async()=>{
 
 const sender=$('sender').value.trim();
 
@@ -1143,7 +1398,9 @@ const amount=Number($('amount').value);
 if(
 
 !sender||
+
 !Number.isSafeInteger(amount)||
+
 amount<=0
 
 ){
@@ -1154,7 +1411,13 @@ return;
 
 }
 
-runTask(async()=>{
+if(!running){
+
+await startQueue();
+
+}
+
+await runTask(async()=>{
 
 const data=await queueCall({
 
@@ -1223,6 +1486,7 @@ throw Error('OVERLAY_TOKEN 입력 필요');
 const u=new URL(
 
 'overlay.html',
+
 location.href
 
 );
@@ -1367,11 +1631,17 @@ throw e;
 
 });
 
-if(ok&&running){
+if(!ok)return;
+
+if(running){
 
 await refresh();
 
-}else if(ok&&overlay.target){
+}else if(!manuallyStopped&&$('autoResume').checked){
+
+await startQueue();
+
+}else if(overlay.target){
 
 chatStatus('수동 지정 채팅 대상 연결 대기');
 
@@ -1383,8 +1653,7 @@ $('autoConnect').onclick=()=>connectLive(true);
 
 $('connect').onclick=()=>connectLive(false);
 
-// 방송 채팅 중지
-// 현재 진행자 이름과 점수는 유지
+// 방송 채팅만 중지
 
 $('stopLive').onclick=()=>guard(async()=>{
 
@@ -1445,9 +1714,13 @@ since:Date.now()
 });
 
 chatStatus(
+
 overlay.liveChatId
+
 ?'수동 채팅 대상 연결 완료: '+handle
+
 :'채팅 대기 중 · 방송 연결 필요'
+
 );
 
 status('수동 채팅 지정 완료: '+handle);
@@ -1612,7 +1885,7 @@ $('tokenStatus').textContent=
 
 }
 
-function saveTokens(){
+function saveTokens(autoStart=true){
 
 if(auth.currentUser?.uid!==uid)return;
 
@@ -1627,9 +1900,9 @@ return;
 
 const admin=$('adminToken').value.trim();
 
-const overlay=$('overlayToken').value.trim();
+const overlayToken=$('overlayToken').value.trim();
 
-if(!admin||!overlay){
+if(!admin||!overlayToken){
 
 $('tokenStatus').textContent=
 '토큰 두 개를 입력하세요';
@@ -1644,14 +1917,28 @@ localStorage.setItem(
 
 tokenKey,
 
-JSON.stringify({admin,overlay})
+JSON.stringify({
+
+admin,
+
+overlay:overlayToken
+
+})
 
 );
+
+saveAutoSetting();
 
 makeLink();
 
 $('tokenStatus').textContent=
 '이 브라우저에 토큰 저장 완료';
+
+if(autoStart){
+
+maybeAutoStart();
+
+}
 
 }catch(e){
 
@@ -1682,7 +1969,7 @@ $('tokenStatus').textContent=
 
 }
 
-$('saveTokens').onclick=saveTokens;
+$('saveTokens').onclick=()=>saveTokens();
 
 $('forgetTokens').onclick=forgetTokens;
 
@@ -1696,6 +1983,7 @@ forgetTokens();
 // 방송 입금 내역
 
 let historyAfter=0;
+
 let historyBusy=false;
 
 const historyTime=s=>s
@@ -1784,6 +2072,7 @@ $('historyEnd').disabled=!active;
 async function loadHistory(
 
 more=false,
+
 preferActive=false
 
 ){
@@ -2000,9 +2289,13 @@ forgetTokens();
 
 clearTokenFields();
 
+channelCache.clear();
+
 await signOut(auth);
 
 };
+
+updateButtons();
 
 </script>
 
