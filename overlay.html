@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>집찾사 라이브 V7.1</title>
+<title>집찾사 라이브 V8.3</title>
 
 <style>
 
@@ -85,12 +85,12 @@ white-space:nowrap;
 
 .waitRow{
 display:flex;
-align-items:baseline;
+align-items:center;
 gap:10px;
 background:#ffffff10;
 border-radius:7px;
 margin-top:6px;
-padding:6px 9px;
+padding:7px 9px;
 font-size:20px;
 }
 
@@ -98,11 +98,25 @@ font-size:20px;
 color:#ffdb38;
 white-space:nowrap;
 font-size:16px;
+flex-shrink:0;
 }
 
 .waitName{
 overflow-wrap:anywhere;
 min-width:0;
+flex:1;
+}
+
+.waitPoints{
+color:#74efad;
+font-size:20px;
+font-weight:900;
+white-space:nowrap;
+text-align:right;
+flex-shrink:0;
+margin-left:auto;
+text-shadow:0 1px 3px #000;
+font-variant-numeric:tabular-nums;
 }
 
 #diagnostic{
@@ -136,8 +150,11 @@ border-radius:5px;
 <section id="waitingPanel" hidden>
 
 <div id="waitingHead">
+
 <span>NEXT · 게임 대기자</span>
+
 <span id="waitingCount"></span>
+
 </div>
 
 <div id="waitingList"></div>
@@ -150,7 +167,9 @@ border-radius:5px;
 
 <script type="module">
 
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {
+initializeApp
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 
 import {
 getDatabase,
@@ -161,11 +180,17 @@ onValue
 const app=initializeApp({
 
 apiKey:'AIzaSyBcbF7EsjL37BOULfG4-fuzaT18AizbtYo',
+
 authDomain:'alpine-listener-481023-n8.firebaseapp.com',
+
 databaseURL:'https://alpine-listener-481023-n8-default-rtdb.asia-southeast1.firebasedatabase.app',
+
 projectId:'alpine-listener-481023-n8',
+
 storageBucket:'alpine-listener-481023-n8.firebasestorage.app',
+
 messagingSenderId:'160171694098',
+
 appId:'1:160171694098:web:57d73f623485fa27afa0cb'
 
 });
@@ -183,59 +208,126 @@ messages:[]
 };
 
 
-// 글씨 크기 조절
+// 방송 글씨 크기 조절
 
 function font(id,value,fallback,min,max){
 
 const n=Number(value);
 
 $(id).style.fontSize=
-(Number.isFinite(n)&&n>=min&&n<=max?n:fallback)+'px';
+
+(Number.isFinite(n)&&n>=min&&n<=max
+?n
+:fallback)+'px';
 
 }
 
 
-// 다음 대기자 3명 표시
+// V8.3 점수 표시
+
+function formatPoints(value){
+
+if(value===undefined||value===null||value===''){
+
+return '';
+
+}
+
+const n=Number(value);
+
+if(!Number.isSafeInteger(n)||n<0){
+
+return '';
+
+}
+
+return n.toLocaleString('ko-KR')+'점';
+
+}
+
+
+// 다음 대기자 최대 3명 표시
 
 function drawWaiting(s){
 
-const names=(
-Array.isArray(s.waitingNames)
-?s.waitingNames
-:Object.values(s.waitingNames||{})
-)
-.filter(x=>typeof x==='string'&&x.trim())
-.slice(0,3);
+const names=s.waitingNames||[];
+
+const points=s.waitingPoints||[];
+
+const people=[];
+
+for(let i=0;i<3;i++){
+
+const name=names[i];
+
+if(typeof name!=='string'||!name.trim()){
+
+continue;
+
+}
+
+people.push({
+
+rank:i+1,
+
+name:name.trim(),
+
+points:points[i]
+
+});
+
+}
 
 const total=Math.max(
-names.length,
+
+people.length,
+
 Number(s.waitingTotal)||0
+
 );
 
-$('waitingPanel').hidden=!names.length;
+$('waitingPanel').hidden=!people.length;
 
 $('waitingCount').textContent=
+
 '총 '+total+'명 대기';
 
 $('waitingList').replaceChildren(
-...names.map((name,i)=>{
+
+...people.map(p=>{
 
 const row=document.createElement('div');
+
 row.className='waitRow';
 
+
 const rank=document.createElement('span');
+
 rank.className='waitRank';
-rank.textContent=(i+1)+'순위';
+
+rank.textContent=p.rank+'순위';
+
 
 const label=document.createElement('span');
-label.className='waitName';
-label.textContent=name;
 
-row.append(rank,label);
+label.className='waitName';
+
+label.textContent=p.name;
+
+
+const score=document.createElement('span');
+
+score.className='waitPoints';
+
+score.textContent=formatPoints(p.points);
+
+
+row.append(rank,label,score);
 
 return row;
 
 })
+
 );
 
 }
@@ -245,10 +337,18 @@ return row;
 
 function draw(s){
 
-$('name').textContent=s.name||'대기 중';
+$('name').textContent=
+
+s.name||'대기 중';
 
 $('label').textContent=
-s.name?s.name+' 님의 채팅':'현재 순서 채팅';
+
+s.name
+
+?s.name+' 님의 채팅'
+
+:'현재 순서 채팅';
+
 
 $('chat').replaceChildren(
 
@@ -263,6 +363,7 @@ return d;
 })
 
 );
+
 
 const style=s.style||{};
 
@@ -284,22 +385,33 @@ function tick(){
 const parts=new Intl.DateTimeFormat('ko-KR',{
 
 timeZone:'Asia/Seoul',
+
 year:'numeric',
+
 month:'2-digit',
+
 day:'2-digit',
+
 weekday:'short',
+
 hour:'2-digit',
+
 minute:'2-digit',
+
 second:'2-digit',
+
 hourCycle:'h23'
 
 }).formatToParts(new Date());
 
 const p=Object.fromEntries(
+
 parts.map(x=>[x.type,x.value])
+
 );
 
 $('clock').textContent=
+
 `${p.year}.${p.month}.${p.day} (${p.weekday}) ${p.hour}:${p.minute}:${p.second}`;
 
 }
@@ -311,7 +423,9 @@ setInterval(tick,250);
 
 // 유튜브 채팅 서버
 
-const server='https://jipchat-server.jkm4088.workers.dev';
+const server=
+
+'https://jipchat-server.jkm4088.workers.dev';
 
 async function call(body,token){
 
@@ -320,8 +434,11 @@ const r=await fetch(server,{
 method:'POST',
 
 headers:{
+
 'Content-Type':'application/json',
+
 'Authorization':'Bearer '+token
+
 },
 
 body:JSON.stringify(body)
@@ -331,6 +448,7 @@ body:JSON.stringify(body)
 const j=await r.json();
 
 if(!r.ok)
+
 throw Error(j.error||('HTTP '+r.status));
 
 return j;
@@ -338,29 +456,52 @@ return j;
 }
 
 
+// 방송 토큰 읽기
+
 const token=
+
 new URLSearchParams(location.search).get('token')
+
 ||
+
 new URLSearchParams(location.hash.slice(1)).get('token')
+
 ||
+
 '';
 
 
 let currentKey='';
+
 let page='';
+
 let messages=[];
+
 let seen=new Set();
+
 let generation=0;
+
 let active=false;
+
 let delay=5000;
 
 
+// 방송 화면 갱신
+
 function show(){
 
-draw({...state,messages});
+draw({
+
+...state,
+
+messages
+
+});
 
 }
 
+
+// 서버 연결 상태
 
 function diag(t){
 
@@ -378,7 +519,9 @@ function sync(){
 const k=JSON.stringify([
 
 state.liveChatId||'',
+
 state.target||'',
+
 state.since||0
 
 ]);
@@ -401,6 +544,8 @@ show();
 
 }
 
+
+// Firebase 실시간 동기화
 
 onValue(path,s=>{
 
@@ -432,9 +577,13 @@ return;
 if(!state.liveChatId||!state.target){
 
 diag(
+
 !state.liveChatId
+
 ?'방송 연결 대기'
+
 :'시청자 지정 대기'
+
 );
 
 return;
@@ -456,11 +605,15 @@ pageToken:page
 },token);
 
 delay=Math.max(
+
 5000,
+
 Number(r.pollingIntervalMillis)||5000
+
 );
 
 if(g!==generation)return;
+
 
 for(const m of r.messages||[]){
 
@@ -471,9 +624,13 @@ if(
 &&
 
 (
+
 !m.publishedAt
+
 ||
+
 Date.parse(m.publishedAt)>=Number(state.since||0)
+
 )
 
 ){
@@ -491,7 +648,9 @@ messages=messages.slice(-3);
 if(seen.size>2000){
 
 seen=new Set(
+
 (r.messages||[]).map(m=>m.id)
+
 );
 
 }
