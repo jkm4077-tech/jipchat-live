@@ -1,18 +1,25 @@
-
 <!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>집찾사 라이브 V8.4</title>
+
+<title>집찾사 방송 화면 V8.5</title>
 
 <style>
 
+*{
+box-sizing:border-box;
+}
+
 body{
 margin:0;
-font:bold 18px system-ui;
-color:white;
+padding:0;
 background:transparent;
+color:#fff;
+font-family:system-ui,-apple-system,sans-serif;
+font-size:18px;
+font-weight:800;
 }
 
 main{
@@ -20,126 +27,143 @@ max-width:440px;
 margin:10px;
 }
 
-header,article{
-padding:16px;
+header{
+background:linear-gradient(135deg,#302047,#513378);
 border-radius:12px;
-background:#181820e8;
+padding:16px;
+text-align:center;
+margin-bottom:8px;
 }
 
-header{
-text-align:center;
-background:linear-gradient(110deg,#352068,#302027);
+.small{
+font-size:16px;
+color:#ddd;
+margin-bottom:5px;
 }
 
 #name{
 font-size:40px;
 color:#ffdb38;
+font-weight:900;
+line-height:1.2;
 overflow-wrap:anywhere;
 }
 
-/* 현재 진행자 점수 */
-
 #currentPoints{
-color:#74efad;
 font-size:30px;
+color:#74efad;
 font-weight:900;
-margin-top:5px;
-line-height:1.2;
 text-align:center;
-text-shadow:0 1px 3px #000;
-font-variant-numeric:tabular-nums;
-overflow-wrap:anywhere;
+margin-top:5px;
 }
 
 #clock{
-text-align:center;
-padding:12px;
 font-size:24px;
-text-shadow:1px 1px 4px black;
+color:white;
+text-align:center;
+background:rgba(15,15,22,.90);
+padding:10px 5px;
+border-radius:10px;
+margin-bottom:8px;
+white-space:nowrap;
 }
 
-small{
-color:#e9d34d;
+article{
+background:rgba(15,15,22,.90);
+padding:16px;
+border-radius:12px;
+margin-bottom:8px;
+}
+
+#label{
+font-size:15px;
+color:#ddd;
+margin-bottom:8px;
 }
 
 #chat{
 font-size:36px;
+line-height:1.35;
+font-weight:800;
+white-space:pre-wrap;
+overflow-wrap:anywhere;
 }
 
-#chat div{
+#chat.empty{
+color:#ccc;
+}
+
+#waitingPanel{
+background:rgba(15,15,22,.90);
+padding:14px;
+border-radius:12px;
+margin-top:8px;
+}
+
+.waitingHeader{
+display:flex;
+align-items:center;
+justify-content:space-between;
+border-bottom:1px solid rgba(255,255,255,.6);
+padding-bottom:10px;
+margin-bottom:8px;
+}
+
+.waitingTitle{
+font-size:17px;
+color:#ffdb38;
+}
+
+#waitingCount{
+font-size:15px;
+color:#ddd;
+}
+
+.waitingRow{
+display:flex;
+align-items:center;
+gap:10px;
+padding:9px 0;
+}
+
+.waitingRow+.waitingRow{
+border-top:1px solid rgba(255,255,255,.15);
+}
+
+.waitingRank{
+color:#ffdb38;
+font-size:19px;
+min-width:28px;
+}
+
+.waitingName{
+font-size:22px;
+color:white;
+flex:1;
+min-width:0;
 overflow-wrap:anywhere;
-margin:8px 0;
+}
+
+.waitingPoints{
+font-size:20px;
+color:#74efad;
+white-space:nowrap;
+font-weight:900;
+}
+
+#diagnostic{
+max-width:440px;
+margin:10px;
+padding:10px;
+border-radius:8px;
+background:rgba(0,0,0,.85);
+font-size:13px;
+color:#ffcb74;
+overflow-wrap:anywhere;
 }
 
 [hidden]{
 display:none!important;
-}
-
-#waitingPanel{
-margin-top:8px;
-padding:12px 14px;
-border-radius:12px;
-background:#181820e8;
-}
-
-#waitingHead{
-display:flex;
-align-items:center;
-justify-content:space-between;
-gap:8px;
-color:#ffdb38;
-font-size:16px;
-}
-
-#waitingCount{
-color:#ddd;
-font-size:13px;
-white-space:nowrap;
-}
-
-.waitRow{
-display:flex;
-align-items:center;
-gap:10px;
-background:#ffffff10;
-border-radius:7px;
-margin-top:6px;
-padding:7px 9px;
-font-size:20px;
-}
-
-.waitRank{
-color:#ffdb38;
-white-space:nowrap;
-font-size:16px;
-flex-shrink:0;
-}
-
-.waitName{
-overflow-wrap:anywhere;
-min-width:0;
-flex:1;
-}
-
-.waitPoints{
-color:#74efad;
-font-size:20px;
-font-weight:900;
-white-space:nowrap;
-text-align:right;
-flex-shrink:0;
-margin-left:auto;
-text-shadow:0 1px 3px #000;
-font-variant-numeric:tabular-nums;
-}
-
-#diagnostic{
-font:bold 14px system-ui;
-color:#fff;
-background:#222d;
-margin:10px;
-padding:6px;
-border-radius:5px;
 }
 
 </style>
@@ -151,7 +175,7 @@ border-radius:5px;
 
 <header>
 
-<small>현재 순서</small>
+<div class="small">현재 순서</div>
 
 <div id="name">대기 중</div>
 
@@ -163,19 +187,21 @@ border-radius:5px;
 
 <article>
 
-<small id="label">현재 순서 채팅</small>
+<div id="label">실시간 채팅</div>
 
-<div id="chat"></div>
+<div id="chat" class="empty">채팅 대기 중</div>
 
 </article>
 
 <section id="waitingPanel" hidden>
 
-<div id="waitingHead">
+<div class="waitingHeader">
 
-<span>NEXT · 게임 대기자</span>
+<div class="waitingTitle">
+NEXT · 게임 대기자
+</div>
 
-<span id="waitingCount"></span>
+<div id="waitingCount"></div>
 
 </div>
 
@@ -199,7 +225,7 @@ ref,
 onValue
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 
-const app=initializeApp({
+const firebaseConfig={
 
 apiKey:'AIzaSyBcbF7EsjL37BOULfG4-fuzaT18AizbtYo',
 
@@ -215,48 +241,128 @@ messagingSenderId:'160171694098',
 
 appId:'1:160171694098:web:57d73f623485fa27afa0cb'
 
-});
+};
+
+const app=initializeApp(firebaseConfig);
 
 const db=getDatabase(app);
 
-const path=ref(db,'overlay');
+const overlayRef=ref(db,'overlay');
+
+const server=
+'https://jipchat-server.jkm4088.workers.dev';
 
 const $=id=>document.getElementById(id);
 
+const params=new URLSearchParams(location.search);
+
+const hashParams=new URLSearchParams(
+location.hash.replace(/^#/,'')
+);
+
+const token=
+params.get('token')||
+hashParams.get('token')||
+'';
+
+const debug=params.get('debug')==='1';
+
 let state={
+
 name:'',
 target:'',
-messages:[]
+liveChatId:'',
+messages:[],
+since:0
+
 };
 
+let currentKey='';
 
-// 방송 글씨 크기 조절
+let generation=0;
 
-function font(id,value,fallback,min,max){
+let pageToken='';
 
-const n=Number(value);
+let messages=[];
 
-$(id).style.fontSize=
+let seen=new Set();
 
-(Number.isFinite(n)&&n>=min&&n<=max
+let polling=false;
 
-?n
+let timer=null;
 
-:fallback)+'px';
+let activeController=null;
+
+let pollDelay=5000;
+
+// 관리자 전용 오류 확인
+
+function diagnostic(message){
+
+if(debug){
+
+$('diagnostic').textContent=message||'';
+
+$('diagnostic').hidden=!message;
+
+}else{
+
+$('diagnostic').hidden=true;
 
 }
 
+if(message){
 
-// 점수 변환
+console.warn('[집찾사 V8.5]',message);
+
+}
+
+}
+
+// 글씨 크기
+
+function font(value,fallback,min,max){
+
+const n=Number(value);
+
+if(!Number.isFinite(n)||n<=0){
+
+return fallback;
+
+}
+
+return Math.min(max,Math.max(min,n));
+
+}
+
+function applyFonts(s){
+
+const style=s.style||{};
+
+$('name').style.fontSize=
+
+font(style.name,40,16,150)+'px';
+
+$('clock').style.fontSize=
+
+font(style.clock,24,12,100)+'px';
+
+$('chat').style.fontSize=
+
+font(style.chat,36,12,150)+'px';
+
+}
+
+// 점수 표시
 
 function formatPoints(value){
 
 if(
-value===undefined
-||
-value===null
-||
+
+value===undefined||
+value===null||
 value===''
+
 ){
 
 return '';
@@ -275,49 +381,49 @@ return n.toLocaleString('ko-KR')+'점';
 
 }
 
-
-// V8.4 현재 진행자 점수 표시
+// 현재 진행자 점수
 
 function drawCurrentPoints(s){
 
-const score=formatPoints(s.currentPoints);
+const value=formatPoints(s.currentPoints);
 
-$('currentPoints').textContent=score;
+$('currentPoints').textContent=value;
 
 $('currentPoints').hidden=
 
-!score||!s.name;
+!value||!String(s.name||'').trim();
 
 }
 
-
-// 다음 대기자 최대 3명 표시
+// 대기자 목록
 
 function drawWaiting(s){
 
-const names=s.waitingNames||[];
+const names=Array.isArray(s.waitingNames)
 
-const points=s.waitingPoints||[];
+?s.waitingNames
+
+:[];
+
+const points=Array.isArray(s.waitingPoints)
+
+?s.waitingPoints
+
+:[];
 
 const people=[];
 
-for(let i=0;i<3;i++){
+for(let i=0;i<Math.min(names.length,3);i++){
 
-const name=names[i];
+const name=String(names[i]||'').trim();
 
-if(typeof name!=='string'||!name.trim()){
-
-continue;
-
-}
+if(!name)continue;
 
 people.push({
 
-rank:i+1,
+name,
 
-name:name.trim(),
-
-points:points[i]
+points:formatPoints(points[i])
 
 });
 
@@ -331,109 +437,121 @@ Number(s.waitingTotal)||0
 
 );
 
-$('waitingPanel').hidden=!people.length;
+$('waitingList').replaceChildren();
 
 $('waitingCount').textContent=
 
-'총 '+total+'명 대기';
+'총 '+total+'명';
 
-$('waitingList').replaceChildren(
+$('waitingPanel').hidden=total===0;
 
-...people.map(p=>{
+people.forEach((person,i)=>{
 
 const row=document.createElement('div');
 
-row.className='waitRow';
+row.className='waitingRow';
 
+const rank=document.createElement('div');
 
-const rank=document.createElement('span');
+rank.className='waitingRank';
 
-rank.className='waitRank';
+rank.textContent=(i+1)+'번';
 
-rank.textContent=p.rank+'순위';
+const name=document.createElement('div');
 
+name.className='waitingName';
 
-const label=document.createElement('span');
+name.textContent=person.name;
 
-label.className='waitName';
+const score=document.createElement('div');
 
-label.textContent=p.name;
+score.className='waitingPoints';
 
+score.textContent=person.points;
 
-const score=document.createElement('span');
+row.append(rank,name,score);
 
-score.className='waitPoints';
+$('waitingList').appendChild(row);
 
-score.textContent=formatPoints(p.points);
-
-
-row.append(rank,label,score);
-
-return row;
-
-})
-
-);
+});
 
 }
 
+// 채팅 대기 문구
 
-// 방송 화면 출력
+function showWaiting(){
+
+$('chat').textContent='채팅 대기 중';
+
+$('chat').classList.add('empty');
+
+}
+
+// 현재 사람 채팅만 표시
+
+function showMessages(){
+
+if(!state.target||!state.liveChatId){
+
+showWaiting();
+
+return;
+
+}
+
+if(!messages.length){
+
+showWaiting();
+
+return;
+
+}
+
+$('chat').textContent=
+
+messages.slice(-3).join('\n');
+
+$('chat').classList.remove('empty');
+
+}
+
+// 기본 화면
 
 function draw(s){
 
+const name=String(s.name||'').trim();
+
 $('name').textContent=
 
-s.name||'대기 중';
+name||'대기 중';
 
 $('label').textContent=
 
-s.name
+name
 
-?s.name+' 님의 채팅'
+?name+' 님 실시간 채팅'
 
-:'현재 순서 채팅';
+:'실시간 채팅';
 
-$('chat').replaceChildren(
-
-...(s.messages||[]).map(m=>{
-
-const d=document.createElement('div');
-
-d.textContent=m;
-
-return d;
-
-})
-
-);
-
-
-const style=s.style||{};
-
-font('name',style.name,40,16,150);
-
-font('clock',style.clock,24,12,100);
-
-font('chat',style.chat,36,12,150);
-
+applyFonts(s);
 
 drawCurrentPoints(s);
 
 drawWaiting(s);
 
+showMessages();
+
 }
 
+// 한국 날짜 및 실시간 시계
 
-// 실시간 한국 시간
+const clockFormatter=new Intl.DateTimeFormat(
 
-function tick(){
+'ko-KR',
 
-const parts=new Intl.DateTimeFormat('ko-KR',{
+{
 
 timeZone:'Asia/Seoul',
-
-year:'numeric',
 
 month:'2-digit',
 
@@ -449,34 +567,159 @@ second:'2-digit',
 
 hourCycle:'h23'
 
-}).formatToParts(new Date());
-
-const p=Object.fromEntries(
-
-parts.map(x=>[x.type,x.value])
+}
 
 );
 
-$('clock').textContent=
+function updateClock(){
 
-`${p.year}.${p.month}.${p.day} (${p.weekday}) ${p.hour}:${p.minute}:${p.second}`;
+const parts={};
+
+for(const p of clockFormatter.formatToParts(new Date())){
+
+parts[p.type]=p.value;
 
 }
 
-tick();
+$('clock').textContent=
 
-setInterval(tick,250);
+parts.month+'월 '+
 
+parts.day+'일 '+
 
-// 유튜브 채팅 서버
+parts.weekday+'요일 '+
 
-const server=
+parts.hour+':'+
 
-'https://jipchat-server.jkm4088.workers.dev';
+parts.minute+':'+
 
-async function call(body,token){
+parts.second;
 
-const r=await fetch(server,{
+}
+
+updateClock();
+
+setInterval(updateClock,250);
+
+// 진행자 변경 식별
+
+function getKey(s){
+
+return JSON.stringify([
+
+String(s.liveChatId||''),
+
+String(s.target||''),
+
+Number(s.since)||0
+
+]);
+
+}
+
+// 진행자가 변경되면 이전 채팅 초기화
+
+function resetChat(){
+
+generation++;
+
+pageToken='';
+
+messages=[];
+
+seen.clear();
+
+pollDelay=5000;
+
+if(activeController){
+
+activeController.abort();
+
+}
+
+showWaiting();
+
+diagnostic('');
+
+}
+
+// 다음 채팅 조회 예약
+
+function schedulePoll(delay=5000){
+
+clearTimeout(timer);
+
+timer=setTimeout(
+
+poll,
+
+Math.max(0,delay)
+
+);
+
+}
+
+// Firebase 실시간 데이터 수신
+
+onValue(
+
+overlayRef,
+
+snapshot=>{
+
+const next=snapshot.val()||{};
+
+const newKey=getKey(next);
+
+const changed=newKey!==currentKey;
+
+state=next;
+
+if(changed){
+
+currentKey=newKey;
+
+resetChat();
+
+}
+
+draw(state);
+
+if(changed){
+
+schedulePoll(0);
+
+}
+
+},
+
+error=>{
+
+diagnostic(
+
+'Firebase 연결 오류: '+error.message
+
+);
+
+}
+
+);
+
+// 유튜브 채팅 서버 통신
+
+async function requestChat(
+
+liveChatId,
+
+channelId,
+
+nextPageToken,
+
+signal
+
+){
+
+const response=await fetch(server,{
 
 method:'POST',
 
@@ -488,199 +731,202 @@ headers:{
 
 },
 
-body:JSON.stringify(body)
-
-});
-
-const j=await r.json();
-
-if(!r.ok)
-
-throw Error(j.error||('HTTP '+r.status));
-
-return j;
-
-}
-
-
-// 방송 토큰 읽기
-
-const token=
-
-new URLSearchParams(location.search).get('token')
-
-||
-
-new URLSearchParams(location.hash.slice(1)).get('token')
-
-||
-
-'';
-
-
-let currentKey='';
-
-let page='';
-
-let messages=[];
-
-let seen=new Set();
-
-let generation=0;
-
-let active=false;
-
-let delay=5000;
-
-
-// 방송 화면 갱신
-
-function show(){
-
-draw({
-
-...state,
-
-messages
-
-});
-
-}
-
-
-// 서버 연결 상태
-
-function diag(t){
-
-$('diagnostic').textContent=t;
-
-$('diagnostic').hidden=!t;
-
-}
-
-
-// 현재 시청자 변경 감지
-
-function sync(){
-
-const k=JSON.stringify([
-
-state.liveChatId||'',
-
-state.target||'',
-
-state.since||0
-
-]);
-
-if(k!==currentKey){
-
-currentKey=k;
-
-generation++;
-
-page='';
-
-messages=[];
-
-seen.clear();
-
-}
-
-show();
-
-}
-
-
-// Firebase 실시간 동기화
-
-onValue(path,s=>{
-
-state=s.val()||{};
-
-sync();
-
-},e=>diag('Firebase: '+e.message));
-
-
-// 유튜브 실시간 채팅 수신
-
-async function poll(){
-
-if(active)return;
-
-active=true;
-
-try{
-
-if(!token){
-
-diag('토큰 누락: 관리자에서 생성한 주소 전체를 등록하세요');
-
-return;
-
-}
-
-if(!state.liveChatId||!state.target){
-
-diag(
-
-!state.liveChatId
-
-?'방송 연결 대기'
-
-:'시청자 지정 대기'
-
-);
-
-return;
-
-}
-
-const g=generation;
-
-const r=await call({
+body:JSON.stringify({
 
 action:'chat',
 
-liveChatId:state.liveChatId,
+liveChatId,
 
-channelId:state.target,
+channelId,
 
-pageToken:page
+pageToken:nextPageToken||''
 
-},token);
+}),
 
-delay=Math.max(
+signal
 
-5000,
+});
 
-Number(r.pollingIntervalMillis)||5000
+let data;
+
+try{
+
+data=await response.json();
+
+}catch{
+
+throw Error(
+
+'채팅 서버 응답 오류: '+response.status
 
 );
 
-if(g!==generation)return;
+}
 
+if(!response.ok||data.ok===false){
 
-for(const m of r.messages||[]){
+const error=new Error(
+
+typeof data.error==='string'
+
+?data.error
+
+:data.error?.message||
+
+'채팅 서버 연결 오류: '+response.status
+
+);
+
+error.status=response.status;
+
+throw error;
+
+}
+
+return data;
+
+}
+
+// 채팅 메시지 정보 정리
+
+function normalizeMessage(m){
+
+if(!m||typeof m!=='object'){
+
+return null;
+
+}
+
+const author=
+
+m.channelId||
+
+m.authorChannelId||
+
+m.authorDetails?.channelId||
+
+m.snippet?.authorChannelId||
+
+'';
+
+const text=String(
+
+m.text??
+
+m.message??
+
+m.displayMessage??
+
+m.snippet?.displayMessage??
+
+''
+
+).trim();
+
+const publishedAt=
+
+m.publishedAt||
+
+m.snippet?.publishedAt||
+
+'';
+
+const id=String(
+
+m.id||
+
+m.messageId||
+
+[publishedAt,author,text].join('|')
+
+);
+
+return {
+
+id,
+
+author:String(author),
+
+text,
+
+publishedAt
+
+};
+
+}
+
+// 채팅 시각 비교
+
+function messageTime(value){
+
+if(typeof value==='number'){
+
+return value<1000000000000
+
+?value*1000
+
+:value;
+
+}
 
 if(
 
-!seen.has(m.id)
+typeof value==='string'&&
 
-&&
-
-(
-
-!m.publishedAt
-
-||
-
-Date.parse(m.publishedAt)>=Number(state.since||0)
-
-)
+/^\d+$/.test(value)
 
 ){
+
+return messageTime(Number(value));
+
+}
+
+return Date.parse(value);
+
+}
+
+// 중복 없이 채팅 추가
+
+function addMessages(items,target,since){
+
+for(const raw of items){
+
+const m=normalizeMessage(raw);
+
+if(!m||!m.text)continue;
+
+// 작성자 정보가 있을 경우 채널 ID 재확인.
+// 작성자 정보가 없으면 기존 서버의 필터링 결과 사용.
+
+if(m.author&&m.author!==target){
+
+continue;
+
+}
+
+// 이전 진행 시점의 채팅은 표시하지 않음
+
+const t=messageTime(m.publishedAt);
+
+if(
+
+Number.isFinite(t)&&
+
+since>0&&
+
+t<since
+
+){
+
+continue;
+
+}
+
+if(seen.has(m.id)){
+
+continue;
+
+}
 
 seen.add(m.id);
 
@@ -688,43 +934,261 @@ messages.push(m.text);
 
 }
 
-}
+// 최근 채팅 3개 유지
 
 messages=messages.slice(-3);
 
-if(seen.size>2000){
+// 중복 확인 목록 크기 제한
 
-seen=new Set(
+while(seen.size>2000){
 
-(r.messages||[]).map(m=>m.id)
+const first=seen.values().next().value;
+
+seen.delete(first);
+
+}
+
+}
+
+// 실시간 채팅 조회
+
+async function poll(){
+
+if(polling){
+
+schedulePoll(1000);
+
+return;
+
+}
+
+if(!token){
+
+showWaiting();
+
+diagnostic('OVERLAY_TOKEN이 없습니다.');
+
+schedulePoll(10000);
+
+return;
+
+}
+
+const liveChatId=String(
+
+state.liveChatId||''
+
+);
+
+const target=String(
+
+state.target||''
+
+);
+
+if(!liveChatId||!target){
+
+showWaiting();
+
+diagnostic(
+
+!liveChatId
+
+?'유튜브 방송 연결 대기'
+
+:'현재 진행자 채널 ID 연결 대기'
+
+);
+
+schedulePoll(5000);
+
+return;
+
+}
+
+polling=true;
+
+const myGeneration=generation;
+
+const since=Number(state.since)||0;
+
+const controller=new AbortController();
+
+activeController=controller;
+
+const timeout=setTimeout(
+
+()=>controller.abort(),
+
+20000
+
+);
+
+let nextDelay=pollDelay;
+
+try{
+
+const data=await requestChat(
+
+liveChatId,
+
+target,
+
+pageToken,
+
+controller.signal
+
+);
+
+// 요청 중 진행자가 바뀌었다면 응답 폐기
+
+if(myGeneration!==generation){
+
+return;
+
+}
+
+// 서버 응답 형식 지원
+
+const items=
+
+Array.isArray(data.messages)
+
+?data.messages
+
+:Array.isArray(data.items)
+
+?data.items
+
+:[];
+
+addMessages(
+
+items,
+
+target,
+
+since
+
+);
+
+if(data.nextPageToken){
+
+pageToken=String(data.nextPageToken);
+
+}else if(data.pageToken){
+
+pageToken=String(data.pageToken);
+
+}
+
+const serverInterval=Number(
+
+data.pollingIntervalMillis
+
+);
+
+pollDelay=
+
+Number.isFinite(serverInterval)&&serverInterval>0
+
+?Math.max(5000,serverInterval)
+
+:5000;
+
+nextDelay=pollDelay;
+
+showMessages();
+
+diagnostic('');
+
+}catch(error){
+
+if(myGeneration!==generation){
+
+return;
+
+}
+
+diagnostic(
+
+'채팅 조회 오류: '+error.message
+
+);
+
+// 시청자에게 오류 내용을 노출하지 않음
+
+if(!messages.length){
+
+showWaiting();
+
+}
+
+// 기존 페이지 토큰이 무효가 된 경우 초기화
+
+if(
+
+/page.?token|invalidPageToken/i.test(
+
+error.message
+
+)
+
+){
+
+pageToken='';
+
+}
+
+// 요청 제한 또는 일시적 서버 오류 대응
+
+if(
+
+error.status===429||
+
+/quota|rate.?limit/i.test(error.message)
+
+){
+
+nextDelay=60000;
+
+}else{
+
+nextDelay=30000;
+
+}
+
+}finally{
+
+clearTimeout(timeout);
+
+if(activeController===controller){
+
+activeController=null;
+
+}
+
+polling=false;
+
+schedulePoll(
+
+myGeneration!==generation
+
+?0
+
+:nextDelay
 
 );
 
 }
 
-page=r.nextPageToken||page;
-
-show();
-
-diag('');
-
-}catch(e){
-
-diag('채팅 연결 오류: '+e.message);
-
-delay=30000;
-
-}finally{
-
-active=false;
-
-setTimeout(poll,delay);
-
 }
 
-}
+// 첫 화면
 
-poll();
+draw(state);
+
+schedulePoll(0);
 
 </script>
 
