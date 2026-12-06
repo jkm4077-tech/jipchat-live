@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>집찾사 라이브 V8.3</title>
+<title>집찾사 라이브 V8.4</title>
 
 <style>
 
@@ -34,6 +34,20 @@ background:linear-gradient(110deg,#352068,#302027);
 #name{
 font-size:40px;
 color:#ffdb38;
+overflow-wrap:anywhere;
+}
+
+/* 현재 진행자 점수 */
+
+#currentPoints{
+color:#74efad;
+font-size:30px;
+font-weight:900;
+margin-top:5px;
+line-height:1.2;
+text-align:center;
+text-shadow:0 1px 3px #000;
+font-variant-numeric:tabular-nums;
 overflow-wrap:anywhere;
 }
 
@@ -136,15 +150,23 @@ border-radius:5px;
 <main>
 
 <header>
+
 <small>현재 순서</small>
+
 <div id="name">대기 중</div>
+
+<div id="currentPoints" hidden></div>
+
 </header>
 
 <div id="clock"></div>
 
 <article>
+
 <small id="label">현재 순서 채팅</small>
+
 <div id="chat"></div>
+
 </article>
 
 <section id="waitingPanel" hidden>
@@ -217,17 +239,25 @@ const n=Number(value);
 $(id).style.fontSize=
 
 (Number.isFinite(n)&&n>=min&&n<=max
+
 ?n
+
 :fallback)+'px';
 
 }
 
 
-// V8.3 점수 표시
+// 점수 변환
 
 function formatPoints(value){
 
-if(value===undefined||value===null||value===''){
+if(
+value===undefined
+||
+value===null
+||
+value===''
+){
 
 return '';
 
@@ -242,6 +272,21 @@ return '';
 }
 
 return n.toLocaleString('ko-KR')+'점';
+
+}
+
+
+// V8.4 현재 진행자 점수 표시
+
+function drawCurrentPoints(s){
+
+const score=formatPoints(s.currentPoints);
+
+$('currentPoints').textContent=score;
+
+$('currentPoints').hidden=
+
+!score||!s.name;
 
 }
 
@@ -349,7 +394,6 @@ s.name
 
 :'현재 순서 채팅';
 
-
 $('chat').replaceChildren(
 
 ...(s.messages||[]).map(m=>{
@@ -372,6 +416,9 @@ font('name',style.name,40,16,150);
 font('clock',style.clock,24,12,100);
 
 font('chat',style.chat,36,12,150);
+
+
+drawCurrentPoints(s);
 
 drawWaiting(s);
 
