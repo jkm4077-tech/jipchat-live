@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>집찾사 통합 관리자 V8.3</title>
+<title>집찾사 통합 관리자 V8.4</title>
 
 <style>
 body{margin:0;padding:14px;background:#f1f1f5;color:#222;font:bold 16px system-ui}
@@ -35,10 +35,10 @@ summary{cursor:pointer}
 <main>
 
 <section>
-<h2>집찾사 통합 관리자 V8.3</h2>
+<h2>집찾사 통합 관리자 V8.4</h2>
 <p>펀네이션 계좌 후원 연동</p>
 <p class="hint">
-방송 화면에 다음 대기자 최대 3명 및 점수 표시
+현재 진행자 점수 및 다음 대기자 3명 점수 표시
 </p>
 </section>
 
@@ -54,7 +54,6 @@ summary{cursor:pointer}
 <h3>자동 대기열 연결 설정</h3>
 
 <input id="adminToken" type="password" placeholder="ADMIN_TOKEN">
-
 <input id="overlayToken" type="password" placeholder="OVERLAY_TOKEN">
 
 <label style="display:block;font-size:14px">
@@ -63,15 +62,12 @@ summary{cursor:pointer}
 </label>
 
 <button id="saveTokens" class="gray">토큰 저장</button>
-
 <button id="forgetTokens" class="gray">저장된 토큰 삭제</button>
 
 <p class="hint" id="tokenStatus"></p>
 
 <button id="start" class="green">자동 대기열 연결 시작</button>
-
 <button id="stop" class="gray">자동 대기열 연결 중지</button>
-
 <button id="refresh">대기 명단 새로고침</button>
 
 <p class="hint" id="queueStatus">방송용 대기 명단 연결 대기</p>
@@ -143,19 +139,14 @@ summary{cursor:pointer}
 </p>
 
 <div class="row">
-
 <button id="historyStart" class="green">방송 기록 시작</button>
-
 <button id="historyEnd" class="gray">방송 기록 종료</button>
-
 </div>
 
 <p id="historyActive" class="hint"></p>
 
 <select id="historySelect" style="width:100%;padding:12px">
-
 <option value="0">전체 입금 내역</option>
-
 </select>
 
 <button id="historyRefresh">입금 내역 새로고침</button>
@@ -313,6 +304,14 @@ function status(t){
 $('status').textContent=t;
 }
 
+function pointsOf(value){
+
+const n=Number(value);
+
+return Number.isSafeInteger(n)&&n>=0?n:0;
+
+}
+
 
 // Firebase 실시간 연결
 
@@ -432,7 +431,7 @@ const money=n=>
 Number(n).toLocaleString('ko-KR')+'원';
 
 
-// V8.3 방송용 대기자 이름과 점수 전송
+// 방송용 대기자 이름 및 점수
 
 async function syncWaiting(data,s){
 
@@ -446,13 +445,9 @@ const names=top.map(
 p=>String(p.sender||'').trim()
 );
 
-const points=top.map(p=>{
-
-const n=Number(p.amount);
-
-return Number.isSafeInteger(n)&&n>=0?n:0;
-
-});
+const points=top.map(
+p=>pointsOf(p.amount)
+);
 
 const total=waiting.length;
 
@@ -496,7 +491,7 @@ $('queueStatus').textContent=
 }
 
 
-// 현재 게임 진행자 자동 연결
+// V8.4 현재 진행자 이름 및 점수 자동 전송
 
 async function syncCurrent(person,s){
 
@@ -504,57 +499,121 @@ if(!running||s!==session)return;
 
 if(!person){
 
-if(lastKey||overlay.target||overlay.name){
+if(
+lastKey
+||
+overlay.target
+||
+overlay.name
+||
+overlay.currentPoints!=null
+){
 
 await update(path,{
+
 name:'',
+
 target:'',
+
+currentPoints:null,
+
 messages:[],
+
 since:Date.now()
+
 });
 
 lastKey='';
 
+failedKey='';
+
 }
 
 return;
 
 }
 
-if(!overlay.liveChatId){
-
-status('먼저 위에서 유튜브 라이브를 연결하세요');
-
-return;
-
-}
+const points=pointsOf(person.amount);
 
 const key=[
 person.id,
 person.youtube_handle,
-overlay.liveChatId
+overlay.liveChatId||''
 ].join(':');
 
-if(
-failedKey===key&&Date.now()-failedAt<30000
-)return;
+if(lastKey===key){
 
-if(lastKey===key&&overlay.target)return;
+if(overlay.currentPoints!==points){
 
 await update(path,{
-name:person.sender,
-target:'',
-messages:[],
-since:Date.now()
+currentPoints:points
 });
+
+}
+
+if(overlay.target||!overlay.liveChatId)return;
+
+}
+
+if(
+failedKey===key
+&&Date.now()-failedAt<30000
+){
+
+if(overlay.currentPoints!==points){
+
+await update(path,{
+currentPoints:points
+});
+
+}
+
+return;
+
+}
+
+
+// 현재 진행자 이름과 점수를 함께 변경
+
+await update(path,{
+
+name:person.sender,
+
+currentPoints:points,
+
+target:'',
+
+messages:[],
+
+since:Date.now()
+
+});
+
+
+// 방송 연결 전에도 이름과 점수는 표시
+
+if(!overlay.liveChatId){
+
+lastKey=key;
+
+status(
+'입금자 및 점수 표시 완료 · 유튜브 연결 대기'
+);
+
+return;
+
+}
 
 let d;
 
 try{
 
 d=await chatCall({
+
 action:'resolve',
+
 handle:person.youtube_handle
+
 });
 
 if(!d.channelId)
@@ -572,15 +631,25 @@ throw e;
 if(!running||s!==session)return;
 
 await update(path,{
+
 name:d.name||person.sender,
+
+currentPoints:points,
+
 target:d.channelId,
+
 messages:[],
+
 since:Date.now()
+
 });
 
 lastKey=key;
+failedKey='';
 
-status(person.sender+' 님 채팅 자동 연결 완료');
+status(
+person.sender+' 님 채팅 및 점수 연결 완료'
+);
 
 }
 
@@ -624,15 +693,21 @@ const handle=document.createElement('p');
 handle.textContent=p.youtube_handle||'';
 
 const row=document.createElement('div');
+
 row.className='row';
 
 const edit=document.createElement('button');
+
 edit.textContent='핸들 수정';
+
 edit.onclick=()=>editHandle(p);
 
 const del=document.createElement('button');
+
 del.textContent='삭제';
+
 del.className='red';
+
 del.onclick=()=>cancelPerson(p);
 
 row.append(edit,del);
@@ -725,6 +800,7 @@ saveTokens();
 running=true;
 session++;
 lastKey='';
+failedKey='';
 
 clearInterval(timer);
 
@@ -760,12 +836,14 @@ waitingNames:null,
 
 waitingPoints:null,
 
-waitingTotal:0
+waitingTotal:0,
+
+currentPoints:null
 
 });
 
 $('queueStatus').textContent=
-'방송용 대기 명단 숨김';
+'방송용 대기 명단 및 점수 숨김';
 
 }catch(e){
 
@@ -802,8 +880,11 @@ $('finish').onclick=()=>{
 if(current){
 
 runTask(()=>queueCall({
+
 action:'finish',
+
 id:current.id
+
 }));
 
 }
@@ -828,16 +909,23 @@ refresh();
 function editHandle(person){
 
 const h=prompt(
+
 '유튜브 핸들을 입력하세요',
+
 person.youtube_handle||''
+
 );
 
 if(!h||!h.trim())return;
 
 runTask(()=>queueCall({
+
 action:'editHandle',
+
 id:person.id,
+
 handle:h.trim()
+
 }));
 
 }
@@ -853,11 +941,16 @@ if(current)editHandle(current);
 
 function cancelPerson(person){
 
-if(confirm(person.sender+' 님을 대기열에서 삭제할까요?')){
+if(confirm(
+person.sender+' 님을 대기열에서 삭제할까요?'
+)){
 
 runTask(()=>queueCall({
+
 action:'cancel',
+
 id:person.id
+
 }));
 
 }
@@ -890,9 +983,13 @@ return;
 runTask(async()=>{
 
 const data=await queueCall({
+
 action:'addManual',
+
 sender,
+
 amount
+
 });
 
 $('sender').value='';
@@ -952,7 +1049,7 @@ const u=new URL(
 location.href
 );
 
-u.searchParams.set('v','83001');
+u.searchParams.set('v','84001');
 
 u.searchParams.set('token',t);
 
@@ -1016,9 +1113,13 @@ if(!d.liveChatId)
 throw Error('라이브 채팅 없음');
 
 await update(path,{
+
 liveChatId:d.liveChatId,
+
 messages:[],
+
 since:Date.now()
+
 });
 
 lastKey='';
@@ -1044,14 +1145,23 @@ $('connect').onclick=()=>connectLive(false);
 $('stopLive').onclick=()=>guard(async()=>{
 
 await update(path,{
+
 liveChatId:'',
+
 target:'',
+
 name:'',
+
+currentPoints:null,
+
 messages:[],
+
 since:Date.now()
+
 });
 
 lastKey='';
+failedKey='';
 
 status('채팅 연결 중지');
 
@@ -1069,15 +1179,25 @@ throw Error('자동 대기열을 먼저 중지하세요');
 }
 
 const d=await chatCall({
+
 action:'resolve',
+
 handle:$('target').value.trim()
+
 });
 
 await update(path,{
+
 name:d.name,
+
 target:d.channelId,
+
+currentPoints:null,
+
 messages:[],
+
 since:Date.now()
+
 });
 
 status('수동 채팅 지정 완료');
@@ -1096,10 +1216,17 @@ throw Error('자동 대기열을 먼저 중지하세요');
 }
 
 await update(path,{
+
 name:'',
+
 target:'',
+
+currentPoints:null,
+
 messages:[],
+
 since:Date.now()
+
 });
 
 });
@@ -1123,10 +1250,15 @@ try{
 if(auth.currentUser?.uid!==uid)return;
 
 await update(
+
 ref(db,'overlay/style'),
+
 {
+
 [k]:Number($(k+'Size').value)
+
 }
+
 );
 
 }catch(e){
@@ -1145,7 +1277,9 @@ status(e.message);
 $('diagnose').onclick=()=>guard(async()=>{
 
 const d=await queueCall({
+
 action:'diagnostics'
+
 });
 
 $('diagnostic').textContent=
@@ -1245,8 +1379,11 @@ return;
 try{
 
 localStorage.setItem(
+
 tokenKey,
+
 JSON.stringify({admin,overlay})
+
 );
 
 makeLink();
@@ -1301,20 +1438,24 @@ let historyAfter=0;
 
 let historyBusy=false;
 
-
-// 한국 시간 변환
-
 const historyTime=s=>s
 
 ?new Date(
+
 s.replace(' ','T')+'Z'
+
 ).toLocaleString('ko-KR',{
 
 timeZone:'Asia/Seoul',
+
 month:'numeric',
+
 day:'numeric',
+
 hour:'2-digit',
+
 minute:'2-digit',
+
 second:'2-digit'
 
 })
@@ -1329,18 +1470,27 @@ function historySessions(items,selected){
 const select=$('historySelect');
 
 select.replaceChildren(
+
 new Option('전체 입금 내역','0')
+
 );
 
 for(const x of items){
 
 select.add(
+
 new Option(
+
 historyTime(x.started_at)
+
 +
+
 (x.end_id===null?' · 기록 중':' · 종료'),
+
 String(x.id)
+
 )
+
 );
 
 }
@@ -1351,7 +1501,9 @@ if(!select.value)
 select.value='0';
 
 const active=items.find(
+
 x=>x.end_id===null
+
 );
 
 $('historyActive').textContent=
@@ -1372,8 +1524,11 @@ $('historyEnd').disabled=!active;
 // 방송 입금 기록 조회
 
 async function loadHistory(
+
 more=false,
+
 preferActive=false
+
 ){
 
 if(historyBusy)return;
@@ -1385,28 +1540,39 @@ try{
 if(preferActive){
 
 const x=await queueCall({
+
 action:'historySessions'
+
 });
 
 const active=x.sessions.find(
+
 s=>s.end_id===null
+
 );
 
 historySessions(
+
 x.sessions,
+
 active?.id||$('historySelect').value
+
 );
 
 }
 
 const sid=Number(
+
 $('historySelect').value||0
+
 );
 
 const d=await queueCall({
 
 action:'history',
+
 sessionId:sid,
+
 after:more?historyAfter:0
 
 });
@@ -1436,10 +1602,15 @@ r.sender,
 money(r.amount),
 
 ({
+
 done:'완료',
+
 playing:'진행 순서',
+
 waiting:'대기',
+
 cancelled:'취소'
+
 })[r.status]||r.status,
 
 historyTime(r.created_at)
@@ -1504,12 +1675,17 @@ try{
 const d=await queueCall({action});
 
 const active=d.sessions.find(
+
 s=>s.end_id===null
+
 );
 
 historySessions(
+
 d.sessions,
+
 active?.id||$('historySelect').value
+
 );
 
 }catch(e){
@@ -1528,12 +1704,10 @@ loadHistory();
 
 }
 
-
-// 입금 내역 버튼 연결
-
 $('historyPanel').ontoggle=()=>{
 
 if($('historyPanel').open)
+
 loadHistory(false,true);
 
 };
@@ -1577,5 +1751,6 @@ await signOut(auth);
 };
 
 </script>
+
 </body>
 </html>
