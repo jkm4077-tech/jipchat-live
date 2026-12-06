@@ -1,10 +1,11 @@
+
 <!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 
-<title>집찾사 방송 화면 V8.5</title>
+<title>집찾사 방송 화면 V8.7</title>
 
 <style>
 
@@ -151,6 +152,13 @@ white-space:nowrap;
 font-weight:900;
 }
 
+.waitingEmpty{
+font-size:16px;
+color:#aaa;
+text-align:center;
+padding:10px 0;
+}
+
 #diagnostic{
 max-width:440px;
 margin:10px;
@@ -160,6 +168,7 @@ background:rgba(0,0,0,.85);
 font-size:13px;
 color:#ffcb74;
 overflow-wrap:anywhere;
+white-space:pre-wrap;
 }
 
 [hidden]{
@@ -193,7 +202,7 @@ display:none!important;
 
 </article>
 
-<section id="waitingPanel" hidden>
+<section id="waitingPanel">
 
 <div class="waitingHeader">
 
@@ -201,11 +210,17 @@ display:none!important;
 NEXT · 게임 대기자
 </div>
 
-<div id="waitingCount"></div>
+<div id="waitingCount">총 0명</div>
 
 </div>
 
-<div id="waitingList"></div>
+<div id="waitingList">
+
+<div class="waitingEmpty">
+대기 중인 입금자가 없습니다
+</div>
+
+</div>
 
 </section>
 
@@ -249,8 +264,15 @@ const db=getDatabase(app);
 
 const overlayRef=ref(db,'overlay');
 
+// 기존 유튜브 채팅 서버
+
 const server=
 'https://jipchat-server.jkm4088.workers.dev';
+
+// V8.7 입금 대기열 전용 서버
+
+const queueServer=
+'https://jipchat-queue.jkm4088.workers.dev';
 
 const $=id=>document.getElementById(id);
 
@@ -295,13 +317,30 @@ let activeController=null;
 
 let pollDelay=5000;
 
-// 관리자 전용 오류 확인
+// V8.7 대기열 상태
 
-function diagnostic(message){
+let directWaiting=null;
+
+let queuePolling=false;
+
+let queueTimer=null;
+
+let queueError='';
+
+let chatError='';
+
+// 관리자 오류 진단
+
+function renderDiagnostic(){
+
+const message=[
+chatError,
+queueError
+].filter(Boolean).join('\n');
 
 if(debug){
 
-$('diagnostic').textContent=message||'';
+$('diagnostic').textContent=message;
 
 $('diagnostic').hidden=!message;
 
@@ -311,9 +350,31 @@ $('diagnostic').hidden=true;
 
 }
 
+}
+
+function diagnostic(message){
+
+chatError=message||'';
+
+renderDiagnostic();
+
 if(message){
 
-console.warn('[집찾사 V8.5]',message);
+console.warn('[집찾사 채팅]',message);
+
+}
+
+}
+
+function queueDiagnostic(message){
+
+queueError=message||'';
+
+renderDiagnostic();
+
+if(message){
+
+console.warn('[집찾사 대기열]',message);
 
 }
 
@@ -395,19 +456,23 @@ $('currentPoints').hidden=
 
 }
 
-// 대기자 목록
+// 대기자 목록 표시
 
 function drawWaiting(s){
 
-const names=Array.isArray(s.waitingNames)
+// 입금 서버 조회 결과 우선 사용
 
-?s.waitingNames
+const source=directWaiting||s;
+
+const names=Array.isArray(source.waitingNames)
+
+?source.waitingNames
 
 :[];
 
-const points=Array.isArray(s.waitingPoints)
+const points=Array.isArray(source.waitingPoints)
 
-?s.waitingPoints
+?source.waitingPoints
 
 :[];
 
@@ -433,7 +498,7 @@ const total=Math.max(
 
 people.length,
 
-Number(s.waitingTotal)||0
+Number(source.waitingTotal)||0
 
 );
 
@@ -443,7 +508,25 @@ $('waitingCount').textContent=
 
 '총 '+total+'명';
 
-$('waitingPanel').hidden=total===0;
+// 대기자가 없어도 NEXT 창 유지
+
+$('waitingPanel').hidden=false;
+
+if(!people.length){
+
+const empty=document.createElement('div');
+
+empty.className='waitingEmpty';
+
+empty.textContent=total===0
+?'대기 중인 입금자가 없습니다'
+:'대기 명단 확인 중';
+
+$('waitingList').appendChild(empty);
+
+return;
+
+}
 
 people.forEach((person,i)=>{
 
@@ -477,7 +560,147 @@ $('waitingList').appendChild(row);
 
 }
 
-// 채팅 대기 문구
+// V8.7 입금 서버 직접 조회
+
+async function pollQueue(){
+
+if(queuePolling)return;
+
+if(!token){
+
+queueDiagnostic('방송 인증키가 없습니다.');
+
+scheduleQueue(10000);
+
+return;
+
+}
+
+queuePolling=true;
+
+const controller=new AbortController();
+
+const timeout=setTimeout(
+
+()=>controller.abort(),
+
+15000
+
+);
+
+let nextDelay=5000;
+
+try{
+
+const response=await fetch(queueServer,{
+
+method:'POST',
+
+headers:{
+
+'Content-Type':'application/json',
+
+'Authorization':'Bearer '+token
+
+},
+
+body:JSON.stringify({
+
+action:'broadcastQueue'
+
+}),
+
+signal:controller.signal,
+
+cache:'no-store'
+
+});
+
+const data=await response.json();
+
+if(!response.ok||data.ok===false){
+
+throw Error(
+
+typeof data.error==='string'
+?data.error
+:'대기열 서버 오류: '+response.status
+
+);
+
+}
+
+if(
+
+!Array.isArray(data.waitingNames)||
+
+!Array.isArray(data.waitingPoints)||
+
+!Number.isSafeInteger(Number(data.waitingTotal))
+
+){
+
+throw Error('대기열 응답 형식 오류');
+
+}
+
+directWaiting={
+
+waitingNames:data.waitingNames,
+
+waitingPoints:data.waitingPoints,
+
+waitingTotal:Number(data.waitingTotal)
+
+};
+
+drawWaiting(state);
+
+queueDiagnostic('');
+
+}catch(error){
+
+// 기존 Firebase 대기 명단으로 복귀
+
+directWaiting=null;
+
+drawWaiting(state);
+
+queueDiagnostic(
+
+'대기열 조회 오류: '+error.message
+
+);
+
+nextDelay=15000;
+
+}finally{
+
+clearTimeout(timeout);
+
+queuePolling=false;
+
+scheduleQueue(nextDelay);
+
+}
+
+}
+
+function scheduleQueue(delay=5000){
+
+clearTimeout(queueTimer);
+
+queueTimer=setTimeout(
+
+pollQueue,
+
+Math.max(0,delay)
+
+);
+
+}
+
+// 채팅 대기 문구 유지
 
 function showWaiting(){
 
@@ -617,7 +840,7 @@ Number(s.since)||0
 
 }
 
-// 진행자가 변경되면 이전 채팅 초기화
+// 이전 채팅 초기화
 
 function resetChat(){
 
@@ -688,6 +911,8 @@ draw(state);
 if(changed){
 
 schedulePoll(0);
+
+scheduleQueue(0);
 
 }
 
@@ -895,16 +1120,13 @@ const m=normalizeMessage(raw);
 
 if(!m||!m.text)continue;
 
-// 작성자 정보가 있을 경우 채널 ID 재확인.
-// 작성자 정보가 없으면 기존 서버의 필터링 결과 사용.
+// 현재 채널 ID 확인
 
 if(m.author&&m.author!==target){
 
 continue;
 
 }
-
-// 이전 진행 시점의 채팅은 표시하지 않음
 
 const t=messageTime(m.publishedAt);
 
@@ -937,8 +1159,6 @@ messages.push(m.text);
 // 최근 채팅 3개 유지
 
 messages=messages.slice(-3);
-
-// 중복 확인 목록 크기 제한
 
 while(seen.size>2000){
 
@@ -1040,15 +1260,11 @@ controller.signal
 
 );
 
-// 요청 중 진행자가 바뀌었다면 응답 폐기
-
 if(myGeneration!==generation){
 
 return;
 
 }
-
-// 서버 응답 형식 지원
 
 const items=
 
@@ -1116,15 +1332,11 @@ diagnostic(
 
 );
 
-// 시청자에게 오류 내용을 노출하지 않음
-
 if(!messages.length){
 
 showWaiting();
 
 }
-
-// 기존 페이지 토큰이 무효가 된 경우 초기화
 
 if(
 
@@ -1139,8 +1351,6 @@ error.message
 pageToken='';
 
 }
-
-// 요청 제한 또는 일시적 서버 오류 대응
 
 if(
 
@@ -1184,11 +1394,37 @@ myGeneration!==generation
 
 }
 
-// 첫 화면
+// 화면 복귀 시 대기열 즉시 조회
+
+document.addEventListener(
+
+'visibilitychange',
+
+()=>{
+
+if(document.visibilityState==='visible'){
+
+scheduleQueue(0);
+
+}
+
+}
+
+);
+
+window.addEventListener('online',()=>{
+
+scheduleQueue(0);
+
+});
+
+// 첫 화면 실행
 
 draw(state);
 
 schedulePoll(0);
+
+scheduleQueue(0);
 
 </script>
 
