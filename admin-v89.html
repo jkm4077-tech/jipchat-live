@@ -1,13 +1,9 @@
-
-
-
-
 <!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>집찾사 통합 관리자 V8.9.1</title>
+<title>집찾사 통합 관리자 V9.0.5</title>
 <style>
 body{margin:0;padding:14px;background:#f1f1f5;color:#222;font:bold 16px system-ui}
 main{max-width:550px;margin:auto}
@@ -110,12 +106,18 @@ summary{cursor:pointer}
 <p class="hint" id="enableStatus89">먼저 시그니처 테스트를 완료하고 방송 기록을 시작하세요.</p>
 <button id="thanksRefresh89">감사 랭킹 새로고침</button>
 <p id="thanksTotal89"></p><div id="thanksRanking89"></div>
-<h3>🎁 감사 랜덤 추첨 V9.0.2</h3><p id="drawCount90">참가 인원 확인 전</p><button id="drawStart90" class="green" disabled>10초 랜덤 추첨 시작</button> <button id="drawReset90" disabled>당첨 기록 초기화</button><p id="drawStatus90" class="hint">상품 없는 감사 이벤트 · 당첨자 제외 후 재추첨</p>
+<h3>🎁 감사 랜덤 추첨 V9.0.5</h3><p id="drawCount90">참가 인원 확인 전</p><button id="drawStart90" class="green" disabled>10초 랜덤 추첨 시작</button> <button id="drawReset90" disabled>당첨 기록 초기화</button><p id="drawStatus90" class="hint">상품 없는 감사 이벤트 · 당첨자 제외 후 재추첨</p>
+<div style="margin:12px 0;padding:12px;background:#eef0f7;border-radius:10px">
+<label for="drawVolume904">🔊 추첨 배경음 볼륨: <output id="drawVolumeOut904">30%</output></label>
+<input id="drawVolume904" type="range" min="0" max="100" step="5" value="30" disabled>
+<button id="drawVolumeSave904" class="green" disabled>추첨 배경음 볼륨 저장</button>
+<p class="hint" id="drawVolumeStatus904" aria-live="polite">기본 30% · 팡파레 및 축하 음성은 변경되지 않습니다.</p>
+</div>
 <details><summary>감사 후원 개별 내역 및 대기열 복원</summary><div id="thanksEntries89"></div></details>
 <button id="thanksReset89" class="red" disabled>현재 방송 감사 랭킹 초기화</button>
 <p class="hint">방송 기록 시작/종료는 아래의 기존 방송 입금 내역 메뉴에서 관리합니다. 실제 입금 기록은 삭제하지 않습니다.</p>
 </section>
-<section><details id="layoutPanel89"><summary>V8.9 감사 랭킹 · 시그니처 배치</summary>
+<section><details id="layoutPanel89"><summary>감사 랭킹 · 순환 속도 · 시그니처 배치</summary>
 <p class="hint">세로 화면 기준. 0%는 왼쪽/위쪽, 100%는 오른쪽/아래쪽입니다. 방송 화면 V8.9 적용 이후 사용하세요.</p>
 <div id="layoutInputs89"></div>
 <button id="layoutSave89" class="green">배치 및 음량 저장</button>
@@ -236,6 +238,17 @@ let busy=false;
 let lastKey='';
 let timer=null;
 let overlay={};
+let drawVolumeDirty904=false, drawVolumeSaving904=false;
+function syncDrawVolume904(){
+ const input=$('drawVolume904'),save=$('drawVolumeSave904');
+ const ready=firebaseReady&&auth.currentUser?.uid===uid;
+ input.disabled=!ready||drawVolumeSaving904;save.disabled=!ready||drawVolumeSaving904;
+ if(!drawVolumeDirty904&&!drawVolumeSaving904){
+  const n=Number(overlay.style?.drawVolume904??30);
+  input.value=Number.isFinite(n)?Math.max(0,Math.min(100,n)):30;
+  $('drawVolumeOut904').textContent=input.value+'%';
+ }
+}
 let session=0;
 let firebaseReady=false;
 let manuallyStopped=false;
@@ -272,6 +285,7 @@ overlay={...overlay,...values};
 onValue(path,s=>{
 overlay=s.val()||{};
 firebaseReady=true;
+syncDrawVolume904();
 $('liveStatus').textContent=
 overlay.liveChatId?'방송 연결됨':'방송 연결 안 됨';
 for(const [k,v] of Object.entries({
@@ -1317,6 +1331,7 @@ const layoutFields89=[
  ['thanksY89','감사 랭킹 상하 위치',5,0,100],
  ['thanksWidth89','감사 랭킹 너비 (%)',45,20,100],
  ['thanksFont89','감사 랭킹 글자 크기 (px)',24,12,80],
+ ['thanksScrollSeconds905','감사 랭킹 한 줄 이동 간격 (초)',3,2,10],
  ['signatureX89','시그니처 좌우 위치',100,0,100],
  ['signatureY89','시그니처 상하 위치',95,0,100],
  ['signatureWidth89','시그니처 너비 (%)',45,20,100],
@@ -1425,6 +1440,23 @@ $('enable89').onclick=async()=>{
 setInterval(()=>{if(document.visibilityState==='visible')refreshThanks89();},8000);
 onAuthStateChanged(auth,u=>{if(u?.uid===uid)refreshThanks89();else{enabledV89=false;activeV89=false;$('enable89').disabled=true;$('enable89').textContent='V8.9 활성화 (실제 입금 분류 시작)';$('thanksRanking89').replaceChildren();$('thanksEntries89').replaceChildren();$('thanksTotal89').textContent='';}});
 
+$('drawVolume904').oninput=()=>{
+ drawVolumeDirty904=true;
+ $('drawVolumeOut904').textContent=$('drawVolume904').value+'%';
+ $('drawVolumeStatus904').textContent='저장 버튼을 누르면 방송 화면에 적용됩니다.';
+};
+$('drawVolumeSave904').onclick=async()=>{
+ if(drawVolumeSaving904||auth.currentUser?.uid!==uid||!firebaseReady)return;
+ const value=Math.max(0,Math.min(100,Number($('drawVolume904').value)));
+ drawVolumeSaving904=true;syncDrawVolume904();
+ try{
+  await update(ref(db,'overlay/style'),{drawVolume904:value});
+  drawVolumeDirty904=false;
+  $('drawVolumeStatus904').textContent='저장 완료 · '+value+'% · 방송 화면에서 실제 음량 확인';
+ }catch(e){$('drawVolumeStatus904').textContent='저장 실패: '+e.message;}
+ finally{drawVolumeSaving904=false;syncDrawVolume904();}
+};
+onAuthStateChanged(auth,u=>{if(u?.uid!==uid)drawVolumeDirty904=false;syncDrawVolume904();});
 $('drawReset90').onclick=async()=>{
  if(drawBusy90||Date.now()<drawLock90)return;
  if(!confirm('현재 방송의 추첨 당첨 기록만 초기화할까요? 감사 랭킹과 입금 기록은 유지됩니다.'))return;
@@ -1465,7 +1497,3 @@ updateButtons();
 </script>
 </body>
 </html>
-
-
-
-
