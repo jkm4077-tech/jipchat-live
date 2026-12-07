@@ -1,0 +1,2258 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>집찾사 방송 화면 V8.9</title>
+
+<style>
+*{
+box-sizing:border-box;
+}
+
+body{
+margin:0;
+padding:0;
+background:transparent;
+color:#fff;
+font-family:system-ui,-apple-system,sans-serif;
+font-size:18px;
+font-weight:800;
+}
+
+main{
+max-width:440px;
+margin:10px;
+}
+
+header{
+background:linear-gradient(135deg,#302047,#513378);
+border-radius:12px;
+padding:16px;
+text-align:center;
+margin-bottom:8px;
+}
+
+.small{
+font-size:16px;
+color:#ddd;
+margin-bottom:5px;
+}
+
+#name{
+font-size:40px;
+color:#ffdb38;
+font-weight:900;
+line-height:1.2;
+overflow-wrap:anywhere;
+}
+
+#currentPoints{
+font-size:30px;
+color:#74efad;
+font-weight:900;
+text-align:center;
+margin-top:5px;
+}
+
+#clock{
+font-size:24px;
+color:white;
+text-align:center;
+background:rgba(15,15,22,.90);
+padding:10px 5px;
+border-radius:10px;
+margin-bottom:8px;
+white-space:nowrap;
+}
+
+article{
+background:rgba(15,15,22,.90);
+padding:16px;
+border-radius:12px;
+margin-bottom:8px;
+}
+
+#label{
+font-size:15px;
+color:#ddd;
+margin-bottom:8px;
+}
+
+#chat{
+font-size:36px;
+line-height:1.35;
+font-weight:800;
+white-space:pre-wrap;
+overflow-wrap:anywhere;
+}
+
+#chat.empty{
+color:#ccc;
+}
+
+#waitingPanel{
+background:rgba(15,15,22,.90);
+padding:14px;
+border-radius:12px;
+margin-top:8px;
+}
+
+.waitingHeader{
+display:flex;
+align-items:center;
+justify-content:space-between;
+border-bottom:1px solid rgba(255,255,255,.6);
+padding-bottom:10px;
+margin-bottom:8px;
+}
+
+.waitingTitle{
+font-size:17px;
+color:#ffdb38;
+}
+
+#waitingCount{
+font-size:15px;
+color:#ddd;
+}
+
+.waitingRow{
+display:flex;
+align-items:center;
+gap:10px;
+padding:9px 0;
+}
+
+.waitingRow+.waitingRow{
+border-top:1px solid rgba(255,255,255,.15);
+}
+
+.waitingRank{
+color:#ffdb38;
+font-size:19px;
+min-width:28px;
+}
+
+.waitingName{
+font-size:22px;
+color:white;
+flex:1;
+min-width:0;
+overflow-wrap:anywhere;
+}
+
+.waitingPoints{
+font-size:20px;
+color:#74efad;
+white-space:nowrap;
+font-weight:900;
+}
+
+.waitingEmpty{
+font-size:16px;
+color:#aaa;
+text-align:center;
+padding:10px 0;
+}
+
+#diagnostic{
+max-width:440px;
+margin:10px;
+padding:10px;
+border-radius:8px;
+background:rgba(0,0,0,.85);
+font-size:13px;
+color:#ffcb74;
+overflow-wrap:anywhere;
+white-space:pre-wrap;
+}
+
+/* V8.8 첫 후원 알림 */
+
+#firstAlert{
+position:fixed;
+top:12px;
+left:10px;
+width:calc(100% - 20px);
+max-width:440px;
+z-index:9999;
+overflow:hidden;
+isolation:isolate;
+border:3px solid #ffda38;
+border-radius:22px;
+background:linear-gradient(
+145deg,
+#32114d,
+#711b79,
+#241039
+);
+text-align:center;
+padding:25px 12px;
+box-shadow:
+0 0 18px #ffdb38,
+0 0 35px #e850ff;
+}
+
+#firstAlert.show{
+animation:alertIn .45s ease-out both;
+}
+
+.firstEmoji{
+font-size:48px;
+margin-bottom:5px;
+}
+
+.firstTitle{
+color:#ffdb38;
+font-size:36px;
+font-weight:1000;
+text-shadow:0 0 12px #e88720;
+}
+
+#firstName{
+font-size:34px;
+font-weight:1000;
+color:#ffb9ee;
+margin-top:12px;
+overflow-wrap:anywhere;
+}
+
+#firstPoints{
+font-size:42px;
+font-weight:1000;
+color:#74efad;
+margin-top:5px;
+}
+
+.firstWelcome{
+font-size:20px;
+color:white;
+margin-top:18px;
+line-height:1.5;
+}
+
+.firstThanks{
+font-size:21px;
+color:#ffdb38;
+margin-top:10px;
+}
+
+#confetti{
+position:absolute;
+inset:0;
+pointer-events:none;
+overflow:hidden;
+z-index:-1;
+}
+
+.confettiPiece{
+position:absolute;
+top:-25px;
+width:9px;
+height:16px;
+border-radius:2px;
+animation:confettiFall linear infinite;
+}
+
+@keyframes alertIn{
+0%{
+opacity:0;
+transform:scale(.65);
+}
+70%{
+opacity:1;
+transform:scale(1.04);
+}
+100%{
+opacity:1;
+transform:scale(1);
+}
+}
+
+@keyframes confettiFall{
+0%{
+transform:translateY(-30px) rotate(0deg);
+opacity:1;
+}
+100%{
+transform:translateY(450px) rotate(720deg);
+opacity:0;
+}
+}
+
+[hidden]{
+display:none!important;
+}
+
+/* V8.9: single full-screen transparent web source */
+main{width:calc(50vw - 14px);max-width:440px;overflow-wrap:anywhere}
+#thanks89,#signature89{position:fixed;box-sizing:border-box;overflow:hidden;pointer-events:none}
+#thanks89{z-index:50;background:rgba(48,22,49,.88);border:1px solid #eb84bc;border-radius:12px;padding:10px;color:white;line-height:1.35}
+#thanks89 h2{font-size:1.05em;color:#ffacd9;margin:0 0 7px;text-align:center}
+.thanksRow89{display:flex;gap:5px;align-items:baseline;justify-content:space-between;border-top:1px solid #ffffff26;padding:5px 0;font-size:.9em}
+.thanksRow89 span:first-child{min-width:0;overflow-wrap:anywhere}.thanksRow89 span:last-child{white-space:nowrap}
+#thanksTotal89{font-size:.82em;text-align:right;color:#ffc3e5;margin-top:6px}
+#signature89{z-index:9998;border-radius:12px;background:#231039;border:2px solid #ffdc63;box-shadow:0 0 20px #ed62db;text-align:center}
+#signature89 img{display:block;width:100%;height:auto}
+#signatureName89{position:relative;padding:7px;color:#fff4b1;background:#29133e;font-size:clamp(14px,3vw,30px);overflow-wrap:anywhere}
+#signatureConfetti89{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#signature89.show{animation:fade89 .35s ease-out both}
+@keyframes fade89{from{opacity:0}to{opacity:1}}
+@media(max-width:540px){main{margin:5px;width:calc(50vw - 9px)}header,article,#waitingPanel{padding:8px}.waitingRow{gap:4px}.waitingName,.waitingPoints{font-size:clamp(10px,3vw,20px)}.waitingRank{min-width:12px;font-size:12px}.waitingTitle,#waitingCount{font-size:10px}#clock{white-space:normal}#thanks89{padding:5px}}
+</style>
+</head>
+
+<body>
+
+<main>
+
+<header>
+<div class="small">현재 순서</div>
+<div id="name">대기 중</div>
+<div id="currentPoints" hidden></div>
+</header>
+
+<div id="clock"></div>
+
+<article>
+<div id="label">실시간 채팅</div>
+<div id="chat" class="empty">채팅 대기 중</div>
+</article>
+
+<section id="waitingPanel">
+
+<div class="waitingHeader">
+<div class="waitingTitle">
+NEXT · 게임 대기자
+</div>
+<div id="waitingCount">총 0명</div>
+</div>
+
+<div id="waitingList">
+<div class="waitingEmpty">
+대기 중인 입금자가 없습니다
+</div>
+</div>
+
+</section>
+
+</main>
+
+<!-- 생애 첫 후원 특별 알림 -->
+
+<div id="firstAlert" hidden>
+
+<div id="confetti"></div>
+
+<div class="firstEmoji">🎉🏆🎉</div>
+
+<div class="firstTitle">
+생애 첫 후원!
+</div>
+
+<div id="firstName"></div>
+
+<div id="firstPoints"></div>
+
+<div class="firstWelcome">
+집찾사의 새로운 가족이 되셨습니다!
+</div>
+
+<div class="firstThanks">
+❤️ 첫 후원 감사합니다 ❤️
+</div>
+
+</div>
+
+<audio
+id="firstSound"
+src="./first_support_fanfare.wav"
+preload="auto">
+</audio>
+
+<section id="thanks89" hidden><h2>❤️ 감사한 분들 ❤️</h2><div id="thanksRows89"></div><div id="thanksTotal89"></div></section>
+<div id="signature89" hidden><img id="signatureImage89" alt="후원 시그니처"><div id="signatureName89" hidden></div><div id="signatureConfetti89"></div></div>
+<audio id="signatureAudio89" preload="auto"></audio>
+<div id="diagnostic" hidden></div>
+
+<script type="module">
+
+import {
+initializeApp
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+
+import {
+getDatabase,
+ref,
+onValue
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+
+const firebaseConfig={
+
+apiKey:'AIzaSyBcbF7EsjL37BOULfG4-fuzaT18AizbtYo',
+
+authDomain:'alpine-listener-481023-n8.firebaseapp.com',
+
+databaseURL:'https://alpine-listener-481023-n8-default-rtdb.asia-southeast1.firebasedatabase.app',
+
+projectId:'alpine-listener-481023-n8',
+
+storageBucket:'alpine-listener-481023-n8.firebasestorage.app',
+
+messagingSenderId:'160171694098',
+
+appId:'1:160171694098:web:57d73f623485fa27afa0cb'
+
+};
+
+const app=initializeApp(firebaseConfig);
+
+const db=getDatabase(app);
+
+const overlayRef=ref(db,'overlay');
+
+const server=
+'https://jipchat-server.jkm4088.workers.dev';
+
+const queueServer=
+'https://jipchat-queue.jkm4088.workers.dev';
+
+const $=id=>document.getElementById(id);
+
+const params=new URLSearchParams(location.search);
+
+const hashParams=new URLSearchParams(
+location.hash.replace(/^#/,'')
+);
+
+const token=
+params.get('token')||
+hashParams.get('token')||
+'';
+
+const debug=params.get('debug')==='1';
+
+const manualMode=params.get('mode')==='manual';
+
+// Firebase 방송 설정
+
+let firebaseState={};
+
+let state={
+
+name:'',
+target:'',
+liveChatId:'',
+currentPoints:null,
+since:0
+
+};
+
+// 대기열 직접 조회 상태
+
+let directQueue=null;
+
+let queuePolling=false;
+
+let queueTimer=null;
+
+// 현재 진행자 자동 연결 상태
+
+let activePersonKey='';
+
+let activeLiveId='';
+
+let activeTarget='';
+
+let activeSince=0;
+
+let resolveGeneration=0;
+
+let resolving=false;
+
+let resolveFailedAt=0;
+
+const channelCache=new Map();
+
+// 채팅 조회 상태
+
+let currentKey='';
+
+let generation=0;
+
+let pageToken='';
+
+let messages=[];
+
+let seen=new Set();
+
+let polling=false;
+
+let timer=null;
+
+let activeController=null;
+
+let pollDelay=5000;
+
+// 첫 후원 알림 상태
+
+let alertPolling=false;
+
+let alertShowing=false;
+
+let alertTimer=null;
+
+const playedAlerts=new Set();
+
+// 오류 진단
+
+let queueError='';
+
+let chatError='';
+
+let resolveError='';
+
+let alertError='';
+let thanksBusy89=false, thanksTimer89=null, thanksError89='', signatureError89='';
+let lastTest89=Date.now()-3000, pendingTests89=[];
+
+function renderDiagnostic(){
+
+const message=[
+
+chatError,
+queueError,
+resolveError,
+alertError,thanksError89,signatureError89
+
+].filter(Boolean).join('\n');
+
+$('diagnostic').textContent=message;
+
+$('diagnostic').hidden=!debug||!message;
+
+}
+
+function diagnostic(message){
+
+chatError=message||'';
+
+renderDiagnostic();
+
+if(message){
+
+console.warn('[집찾사 채팅]',message);
+
+}
+
+}
+
+function queueDiagnostic(message){
+
+queueError=message||'';
+
+renderDiagnostic();
+
+if(message){
+
+console.warn('[집찾사 대기열]',message);
+
+}
+
+}
+
+// 서버 통신 공통 처리
+
+async function callServer(
+url,
+body,
+externalSignal
+){
+
+if(!token){
+
+throw Error('OVERLAY_TOKEN이 없습니다.');
+
+}
+
+const controller=new AbortController();
+
+const abort=()=>controller.abort();
+
+if(externalSignal){
+
+if(externalSignal.aborted){
+
+controller.abort();
+
+}else{
+
+externalSignal.addEventListener(
+'abort',
+abort,
+{once:true}
+);
+
+}
+
+}
+
+const timeout=setTimeout(
+()=>controller.abort(),
+20000
+);
+
+try{
+
+const response=await fetch(url,{
+
+method:'POST',
+
+headers:{
+
+'Content-Type':'application/json',
+
+'Authorization':'Bearer '+token
+
+},
+
+body:JSON.stringify(body),
+
+cache:'no-store',
+
+signal:controller.signal
+
+});
+
+let data;
+
+try{
+
+data=await response.json();
+
+}catch{
+
+throw Error(
+'서버 응답 형식 오류: '+response.status
+);
+
+}
+
+if(!response.ok||data.ok===false){
+
+const error=new Error(
+
+typeof data.error==='string'
+
+?data.error
+
+:data.error?.message||
+'서버 오류: '+response.status
+
+);
+
+error.status=response.status;
+
+throw error;
+
+}
+
+return data;
+
+}finally{
+
+clearTimeout(timeout);
+
+externalSignal?.removeEventListener(
+'abort',
+abort
+);
+
+}
+
+}
+
+// 글씨 크기 유지
+
+function font(value,fallback,min,max){
+
+const n=Number(value);
+
+if(!Number.isFinite(n)||n<=0){
+
+return fallback;
+
+}
+
+return Math.min(max,Math.max(min,n));
+
+}
+
+function applyFonts(s){
+
+const style=s.style||{};
+
+$('name').style.fontSize=
+
+font(style.name,40,16,150)+'px';
+
+$('clock').style.fontSize=
+
+font(style.clock,24,12,100)+'px';
+
+$('chat').style.fontSize=
+
+font(style.chat,36,12,150)+'px';
+
+}
+
+// 점수 표시
+
+function formatPoints(value){
+
+if(
+
+value===undefined||
+value===null||
+value===''
+
+){
+
+return '';
+
+}
+
+const n=Number(value);
+
+if(!Number.isSafeInteger(n)||n<0){
+
+return '';
+
+}
+
+return n.toLocaleString('ko-KR')+'점';
+
+}
+
+function drawCurrentPoints(s){
+
+const value=formatPoints(s.currentPoints);
+
+$('currentPoints').textContent=value;
+
+$('currentPoints').hidden=
+
+!value||!String(s.name||'').trim();
+
+}
+
+// NEXT 대기 명단
+
+function drawWaiting(){
+
+const source=directQueue||firebaseState;
+
+const names=Array.isArray(source.waitingNames)
+
+?source.waitingNames
+
+:[];
+
+const points=Array.isArray(source.waitingPoints)
+
+?source.waitingPoints
+
+:[];
+
+const people=[];
+
+for(let i=0;i<Math.min(names.length,3);i++){
+
+const name=String(names[i]||'').trim();
+
+if(!name)continue;
+
+people.push({
+
+name,
+
+points:formatPoints(points[i])
+
+});
+
+}
+
+const total=Math.max(
+
+people.length,
+
+Number(source.waitingTotal)||0
+
+);
+
+$('waitingList').replaceChildren();
+
+$('waitingCount').textContent=
+
+'총 '+total+'명';
+
+$('waitingPanel').hidden=false;
+
+if(!people.length){
+
+const empty=document.createElement('div');
+
+empty.className='waitingEmpty';
+
+empty.textContent=total===0
+
+?'대기 중인 입금자가 없습니다'
+
+:'대기 명단 확인 중';
+
+$('waitingList').appendChild(empty);
+
+return;
+
+}
+
+people.forEach((person,i)=>{
+
+const row=document.createElement('div');
+
+row.className='waitingRow';
+
+const rank=document.createElement('div');
+
+rank.className='waitingRank';
+
+rank.textContent=(i+1)+'번';
+
+const name=document.createElement('div');
+
+name.className='waitingName';
+
+name.textContent=person.name;
+
+const score=document.createElement('div');
+
+score.className='waitingPoints';
+
+score.textContent=person.points;
+
+row.append(rank,name,score);
+
+$('waitingList').appendChild(row);
+
+});
+
+}
+
+// 채팅 대기 문구
+
+function showWaiting(){
+
+$('chat').textContent='채팅 대기 중';
+
+$('chat').classList.add('empty');
+
+}
+
+function showMessages(){
+
+if(!state.target||!state.liveChatId){
+
+showWaiting();
+
+return;
+
+}
+
+if(!messages.length){
+
+showWaiting();
+
+return;
+
+}
+
+$('chat').textContent=
+
+messages.slice(-3).join('\n');
+
+$('chat').classList.remove('empty');
+
+}
+
+// 방송 기본 화면
+
+function draw(){
+
+const name=String(state.name||'').trim();
+
+$('name').textContent=
+
+name||'대기 중';
+
+$('label').textContent=
+
+name
+
+?name+' 님 실시간 채팅'
+
+:'실시간 채팅';
+
+applyFonts(firebaseState);
+
+drawCurrentPoints(state);
+
+drawWaiting();
+
+showMessages();
+
+}
+
+// 한국 날짜 및 실시간 시계
+
+const clockFormatter=new Intl.DateTimeFormat(
+
+'ko-KR',
+
+{
+
+timeZone:'Asia/Seoul',
+
+month:'2-digit',
+
+day:'2-digit',
+
+weekday:'short',
+
+hour:'2-digit',
+
+minute:'2-digit',
+
+second:'2-digit',
+
+hourCycle:'h23'
+
+}
+
+);
+
+function updateClock(){
+
+const parts={};
+
+for(const p of clockFormatter.formatToParts(new Date())){
+
+parts[p.type]=p.value;
+
+}
+
+$('clock').textContent=
+
+parts.month+'월 '+
+
+parts.day+'일 '+
+
+parts.weekday+'요일 '+
+
+parts.hour+':'+
+
+parts.minute+':'+
+
+parts.second;
+
+}
+
+updateClock();
+
+setInterval(updateClock,250);
+
+// 진행자 변경 확인
+
+function getKey(s){
+
+return JSON.stringify([
+
+String(s.personKey||''),
+
+String(s.liveChatId||''),
+
+String(s.target||''),
+
+Number(s.since)||0
+
+]);
+
+}
+
+function resetChat(){
+
+generation++;
+
+pageToken='';
+
+messages=[];
+
+seen.clear();
+
+pollDelay=5000;
+
+if(activeController){
+
+activeController.abort();
+
+}
+
+showWaiting();
+
+diagnostic('');
+
+}
+
+function applyState(next){
+
+const newKey=getKey(next);
+
+const changed=newKey!==currentKey;
+
+state=next;
+
+if(changed){
+
+currentKey=newKey;
+
+resetChat();
+
+}
+
+draw();
+
+if(changed){
+
+schedulePoll(0);
+
+}
+
+}
+
+// 유튜브 핸들 자동 변환
+
+function normalizeHandle(value){
+
+let h=String(value||'').trim();
+
+if(!h)return '';
+
+if(/^UC[A-Za-z0-9_-]{22}$/.test(h)){
+
+return h;
+
+}
+
+h=h.replace(/^@+/,'').trim();
+
+return h?'@'+h:'';
+
+}
+
+// 유튜브 채널 ID 자동 확인
+
+async function resolveChannel(value){
+
+const handle=normalizeHandle(value);
+
+if(!handle){
+
+throw Error('유튜브 핸들이 없습니다.');
+
+}
+
+if(/^UC[A-Za-z0-9_-]{22}$/.test(handle)){
+
+return handle;
+
+}
+
+const key=handle.toLowerCase();
+
+const cached=channelCache.get(key);
+
+if(
+cached&&
+Date.now()-cached.time<600000
+){
+
+return cached.id;
+
+}
+
+const data=await callServer(
+
+server,
+
+{
+
+action:'resolve',
+
+handle
+
+}
+
+);
+
+if(
+!/^UC[A-Za-z0-9_-]{22}$/.test(
+String(data.channelId||'')
+)
+){
+
+throw Error(
+'유튜브 채널 ID를 찾을 수 없습니다: '+handle
+);
+
+}
+
+channelCache.set(key,{
+
+id:data.channelId,
+
+time:Date.now()
+
+});
+
+return data.channelId;
+
+}
+
+// 현재 진행자 정보 반영
+
+function applyCurrentPerson(){
+
+const person=directQueue?.current;
+
+applyState({
+
+personKey:activePersonKey,
+
+name:person?.name||'',
+
+currentPoints:person?.points??null,
+
+target:activeTarget,
+
+liveChatId:activeLiveId,
+
+since:activeSince
+
+});
+
+}
+
+// V8.8 관리자 없이 자동 채팅 연결
+
+async function ensureCurrentChannel(){
+
+const person=directQueue?.current;
+
+if(manualMode||!person||!activeLiveId){
+
+return;
+
+}
+
+if(activeTarget||resolving){
+
+return;
+
+}
+
+if(Date.now()-resolveFailedAt<30000){
+
+return;
+
+}
+
+const myGeneration=resolveGeneration;
+
+const handle=person.handle||person.name;
+
+resolving=true;
+
+try{
+
+const target=
+
+person.channelId||
+
+await resolveChannel(handle);
+
+if(myGeneration!==resolveGeneration){
+
+return;
+
+}
+
+if(!/^UC[A-Za-z0-9_-]{22}$/.test(target)){
+
+throw Error('잘못된 채널 ID');
+
+}
+
+activeTarget=target;
+
+resolveFailedAt=0;
+
+resolveError='';
+
+renderDiagnostic();
+
+applyCurrentPerson();
+
+}catch(error){
+
+if(myGeneration===resolveGeneration){
+
+resolveFailedAt=Date.now();
+
+resolveError=
+'채널 자동 연결 오류: '+error.message;
+
+renderDiagnostic();
+
+}
+
+}finally{
+
+if(myGeneration===resolveGeneration){
+
+resolving=false;
+
+}
+
+}
+
+}
+
+// 대기열과 Firebase 방송 정보 통합
+
+function syncEffectiveState(){
+
+// 수동 지정 전용 모드 또는
+// 최초 서버 연결 전에는 기존 Firebase 방식 사용
+
+if(manualMode||directQueue===null){
+
+applyState({
+
+...firebaseState,
+
+personKey:'firebase'
+
+});
+
+return;
+
+}
+
+const person=directQueue.current;
+
+const liveId=String(
+firebaseState.liveChatId||''
+);
+
+const personKey=person
+
+?JSON.stringify([
+
+person.id,
+
+normalizeHandle(person.handle||person.name),
+
+person.channelId||''
+
+])
+
+:'';
+
+// 진행자 또는 방송이 변경된 경우
+
+if(
+
+personKey!==activePersonKey||
+
+liveId!==activeLiveId
+
+){
+
+resolveGeneration++;
+
+activePersonKey=personKey;
+
+activeLiveId=liveId;
+
+activeTarget='';
+
+activeSince=Date.now();
+
+resolveFailedAt=0;
+
+resolving=false;
+
+resolveError='';
+
+renderDiagnostic();
+
+}
+
+// 대기열에 아무도 없는 경우
+
+if(!person){
+
+applyState({
+
+personKey:'empty',
+
+name:'',
+
+currentPoints:null,
+
+target:'',
+
+liveChatId:liveId,
+
+since:activeSince
+
+});
+
+return;
+
+}
+
+// 이름과 점수는 채널 검색보다 먼저 표시
+
+applyCurrentPerson();
+
+// 유튜브 채널 자동 연결
+
+ensureCurrentChannel();
+
+}
+
+// Firebase 방송 설정 수신
+
+onValue(
+
+overlayRef,
+
+snapshot=>{
+
+firebaseState=snapshot.val()||{};
+applyLayout89();
+readTest89();
+
+syncEffectiveState();
+
+},
+
+error=>{
+
+diagnostic(
+'Firebase 연결 오류: '+error.message
+);
+
+}
+
+);
+
+// V8.8 입금 서버 직접 조회
+
+function scheduleQueue(delay=5000){
+
+clearTimeout(queueTimer);
+
+queueTimer=setTimeout(
+pollQueue,
+Math.max(0,delay)
+);
+
+}
+
+async function pollQueue(){
+
+if(queuePolling)return;
+
+queuePolling=true;
+
+let nextDelay=5000;
+
+try{
+
+const data=await callServer(
+
+queueServer,
+
+{
+
+action:'broadcastQueue'
+
+}
+
+);
+
+if(
+
+!Object.prototype.hasOwnProperty.call(
+data,'current'
+)
+
+||
+
+!Array.isArray(data.waitingNames)
+
+||
+
+!Array.isArray(data.waitingPoints)
+
+||
+
+!Number.isSafeInteger(
+Number(data.waitingTotal)
+)
+
+){
+
+throw Error(
+'V8.8 대기열 서버 응답 형식 확인 필요'
+);
+
+}
+
+if(data.current!==null){
+
+const p=data.current;
+
+if(
+
+!Number.isSafeInteger(Number(p.id))
+
+||
+
+typeof p.name!=='string'
+
+||
+
+!Number.isSafeInteger(Number(p.points))
+
+||
+
+Number(p.points)<0
+
+){
+
+throw Error('현재 진행자 응답 형식 오류');
+
+}
+
+}
+
+directQueue={
+
+current:data.current,
+
+waitingNames:data.waitingNames,
+
+waitingPoints:data.waitingPoints,
+
+waitingTotal:Number(data.waitingTotal)
+
+};
+
+queueDiagnostic('');
+
+syncEffectiveState();
+
+}catch(error){
+
+// 일시적인 통신 오류에는
+// 마지막 정상 화면을 유지
+
+queueDiagnostic(
+'대기열 조회 오류: '+error.message
+);
+
+nextDelay=15000;
+
+}finally{
+
+queuePolling=false;
+
+scheduleQueue(nextDelay);
+
+}
+
+}
+
+// 실시간 채팅 요청
+
+async function requestChat(
+
+liveChatId,
+
+channelId,
+
+nextPageToken,
+
+signal
+
+){
+
+return callServer(
+
+server,
+
+{
+
+action:'chat',
+
+liveChatId,
+
+channelId,
+
+pageToken:nextPageToken||''
+
+},
+
+signal
+
+);
+
+}
+
+// 채팅 메시지 정리
+
+function normalizeMessage(m){
+
+if(!m||typeof m!=='object'){
+
+return null;
+
+}
+
+const author=
+
+m.channelId||
+
+m.authorChannelId||
+
+m.authorDetails?.channelId||
+
+m.snippet?.authorChannelId||
+
+'';
+
+const text=String(
+
+m.text??
+
+m.message??
+
+m.displayMessage??
+
+m.snippet?.displayMessage??
+
+''
+
+).trim();
+
+const publishedAt=
+
+m.publishedAt||
+
+m.snippet?.publishedAt||
+
+'';
+
+const id=String(
+
+m.id||
+
+m.messageId||
+
+[publishedAt,author,text].join('|')
+
+);
+
+return {
+
+id,
+
+author:String(author),
+
+text,
+
+publishedAt
+
+};
+
+}
+
+function messageTime(value){
+
+if(typeof value==='number'){
+
+return value<1000000000000
+
+?value*1000
+
+:value;
+
+}
+
+if(
+
+typeof value==='string'&&
+
+/^\d+$/.test(value)
+
+){
+
+return messageTime(Number(value));
+
+}
+
+return Date.parse(value);
+
+}
+
+// 현재 진행자의 최근 채팅 3개
+
+function addMessages(items,target,since){
+
+for(const raw of items){
+
+const m=normalizeMessage(raw);
+
+if(!m||!m.text)continue;
+
+if(m.author&&m.author!==target){
+
+continue;
+
+}
+
+const t=messageTime(m.publishedAt);
+
+if(
+
+Number.isFinite(t)&&
+
+since>0&&
+
+t<since
+
+){
+
+continue;
+
+}
+
+if(seen.has(m.id)){
+
+continue;
+
+}
+
+seen.add(m.id);
+
+messages.push(m.text);
+
+}
+
+messages=messages.slice(-3);
+
+while(seen.size>2000){
+
+const first=seen.values().next().value;
+
+seen.delete(first);
+
+}
+
+}
+
+function schedulePoll(delay=5000){
+
+clearTimeout(timer);
+
+timer=setTimeout(
+
+poll,
+
+Math.max(0,delay)
+
+);
+
+}
+
+// 유튜브 실시간 채팅 조회
+
+async function poll(){
+
+if(polling){
+
+schedulePoll(1000);
+
+return;
+
+}
+
+if(!token){
+
+showWaiting();
+
+diagnostic('OVERLAY_TOKEN이 없습니다.');
+
+schedulePoll(10000);
+
+return;
+
+}
+
+const liveChatId=String(
+state.liveChatId||''
+);
+
+const target=String(
+state.target||''
+);
+
+if(!liveChatId||!target){
+
+showWaiting();
+
+diagnostic(
+
+!liveChatId
+
+?'유튜브 방송 연결 대기'
+
+:'현재 진행자 채널 ID 연결 대기'
+
+);
+
+schedulePoll(5000);
+
+return;
+
+}
+
+polling=true;
+
+const myGeneration=generation;
+
+const since=Number(state.since)||0;
+
+const controller=new AbortController();
+
+activeController=controller;
+
+let nextDelay=pollDelay;
+
+try{
+
+const data=await requestChat(
+
+liveChatId,
+
+target,
+
+pageToken,
+
+controller.signal
+
+);
+
+if(myGeneration!==generation){
+
+return;
+
+}
+
+const items=
+
+Array.isArray(data.messages)
+
+?data.messages
+
+:Array.isArray(data.items)
+
+?data.items
+
+:[];
+
+addMessages(
+
+items,
+
+target,
+
+since
+
+);
+
+if(data.nextPageToken){
+
+pageToken=String(data.nextPageToken);
+
+}else if(data.pageToken){
+
+pageToken=String(data.pageToken);
+
+}
+
+const serverInterval=Number(
+data.pollingIntervalMillis
+);
+
+pollDelay=
+
+Number.isFinite(serverInterval)&&serverInterval>0
+
+?Math.max(5000,serverInterval)
+
+:5000;
+
+nextDelay=pollDelay;
+
+showMessages();
+
+diagnostic('');
+
+}catch(error){
+
+if(myGeneration!==generation){
+
+return;
+
+}
+
+diagnostic(
+
+'채팅 조회 오류: '+error.message
+
+);
+
+if(!messages.length){
+
+showWaiting();
+
+}
+
+if(
+
+/page.?token|invalidPageToken/i.test(
+error.message
+)
+
+){
+
+pageToken='';
+
+}
+
+if(
+
+error.status===429||
+
+/quota|rate.?limit/i.test(
+error.message
+)
+
+){
+
+nextDelay=60000;
+
+}else{
+
+nextDelay=30000;
+
+}
+
+}finally{
+
+if(activeController===controller){
+
+activeController=null;
+
+}
+
+polling=false;
+
+schedulePoll(
+
+myGeneration!==generation
+
+?0
+
+:nextDelay
+
+);
+
+}
+
+}
+
+// V8.8 첫 후원 축하 색종이 효과
+
+function createConfetti(){
+
+const container=$('confetti');
+
+container.replaceChildren();
+
+const colors=[
+
+'#ffdb38',
+
+'#ff70c8',
+
+'#74efad',
+
+'#b68cff',
+
+'#ffffff'
+
+];
+
+for(let i=0;i<35;i++){
+
+const piece=document.createElement('span');
+
+piece.className='confettiPiece';
+
+piece.style.left=
+
+Math.random()*100+'%';
+
+piece.style.background=
+
+colors[i%colors.length];
+
+piece.style.animationDuration=
+
+(1.5+Math.random()*2)+'s';
+
+piece.style.animationDelay=
+
+(Math.random()*1.5)+'s';
+
+container.appendChild(piece);
+
+}
+
+}
+
+// 1번 첫 후원 팡파르 효과음
+
+async function playFirstSound(){
+
+try{
+
+const audio=$('firstSound');
+
+audio.currentTime=0;
+
+audio.volume=.85;
+
+await audio.play();
+
+}catch(error){
+
+alertError=
+'팡파르 재생 실패: '+error.message;
+
+renderDiagnostic();
+
+console.warn(alertError);
+
+}
+
+}
+
+// 첫 후원 알림 5초 표시
+
+function showFirstSupport(alert){
+
+alertShowing=true;
+
+$('firstName').textContent=
+
+String(alert.name||'')+' 님';
+
+$('firstPoints').textContent=
+
+formatPoints(alert.points);
+
+createConfetti();
+
+const panel=$('firstAlert');
+
+panel.hidden=false;
+
+panel.classList.remove('show');
+
+void panel.offsetWidth;
+
+panel.classList.add('show');
+
+playFirstSound();
+
+setTimeout(()=>{
+
+panel.classList.remove('show');
+
+panel.hidden=true;
+
+$('confetti').replaceChildren();
+
+$('firstSound').pause();
+
+alertShowing=false;
+
+scheduleAlerts(500);
+
+},5000);
+
+}
+
+// 첫 후원 알림 예약
+
+
+// V8.9 controls use exactly the administrator's overlay/style keys.
+function number89(key,def,min,max){const n=Number(firebaseState.style?.[key]??def);return Number.isFinite(n)?Math.max(min,Math.min(max,n)):def;}
+function position89(el,x,y,w){el.style.width=w+'%';el.style.left=x+'%';el.style.top=y+'%';el.style.transform=`translate(${-x}%,${-y}%)`;el.style.maxHeight='100vh';}
+function applyLayout89(){
+ position89($('thanks89'),number89('thanksX89',100,0,100),number89('thanksY89',5,0,100),number89('thanksWidth89',45,20,100));
+ $('thanks89').style.fontSize=number89('thanksFont89',24,12,80)+'px';
+ position89($('signature89'),number89('signatureX89',100,0,100),number89('signatureY89',95,0,100),number89('signatureWidth89',45,20,100));
+}
+function readTest89(){const at=Number(firebaseState.style?.signatureTestAt89),points=Number(firebaseState.style?.signatureTestAmount89);if(Number.isFinite(at)&&at>lastTest89&&Math.abs(Date.now()-at)<30000&&[50000,100000].includes(points)){lastTest89=at;pendingTests89.push({name:'테스트 후원자',points});scheduleAlerts(0);}}
+function scheduleThanks89(delay=5000){clearTimeout(thanksTimer89);thanksTimer89=setTimeout(pollThanks89,delay);}
+async function pollThanks89(){if(thanksBusy89)return;thanksBusy89=true;let delay=5000;try{
+ const d=await callServer(queueServer,{action:'thanksRanking'});
+ $('thanks89').hidden=!d.enabled;
+ const list=$('thanksRows89');list.replaceChildren();
+ for(const [i,r] of (Array.isArray(d.ranking)?d.ranking:[]).slice(0,5).entries()){
+  const row=document.createElement('div');row.className='thanksRow89';
+  const name=document.createElement('span'),points=document.createElement('span');
+  name.textContent=(`${['🥇','🥈','🥉'][i]||''} ${i+1}위 ${String(r.name||'')}`).trim();points.textContent=formatPoints(r.points);
+  row.style.color=['#ffdb55','#e5e5e5','#e3aa79'][i]||'#fff';row.append(name,points);list.append(row);
+ }
+ if(!list.children.length){const empty=document.createElement('div');empty.textContent='감사 후원 대기 중';empty.style.textAlign='center';list.append(empty);}
+ $('thanksTotal89').textContent='합계 '+formatPoints(d.totalPoints||0);thanksError89='';
+ }catch(e){thanksError89='감사 랭킹 조회 오류: '+e.message;delay=15000;}finally{thanksBusy89=false;renderDiagnostic();scheduleThanks89(delay);}}
+function showSignature89(a){
+ alertShowing=true;const panel=$('signature89'),audio=$('signatureAudio89'),conf=$('signatureConfetti89'),name=$('signatureName89');
+ const points=Number(a.points);panel.hidden=false;panel.classList.remove('show');void panel.offsetWidth;panel.classList.add('show');
+ $('signatureImage89').src='./signature_'+points+'.png';name.textContent=String(a.name||'')+' 님 · '+formatPoints(points);name.hidden=true;conf.replaceChildren();
+ audio.src='./jipchat_'+points+'_final.mp3';audio.volume=number89('signatureVolume89',85,0,100)/100;
+ audio.play().catch(e=>{signatureError89='시그니처 음원 재생 실패: '+e.message;renderDiagnostic();});
+ const duration=number89('signatureSeconds89',8,8,20)*1000;
+ setTimeout(()=>{name.hidden=false;},2000);
+ setTimeout(()=>{for(let i=0;i<36;i++){const p=document.createElement('span');p.className='confettiPiece';p.style.left=Math.random()*100+'%';p.style.background=['#ffdc55','#ff63be','#63ddff','#fff'][i%4];p.style.animationDuration=(1+Math.random())+'s';conf.append(p);}},5000);
+ setTimeout(()=>{audio.pause();panel.hidden=true;panel.classList.remove('show');conf.replaceChildren();alertShowing=false;scheduleAlerts(100);},duration);
+}
+async function nextSignature89(){
+ if(pendingTests89.length){showSignature89(pendingTests89.shift());return;}
+ if(!firebaseState.liveChatId)return;
+ const d=await callServer(queueServer,{action:'signatureAlerts'});
+ for(const a of (Array.isArray(d.alerts)?d.alerts:[])){
+  if(![50000,100000].includes(Number(a.points))||!Number.isSafeInteger(Number(a.id)))continue;
+  const ack=await callServer(queueServer,{action:'acknowledgeSignature',id:Number(a.id)});
+  if(ack.acknowledged===true){signatureError89='';showSignature89(a);return;}
+ }
+}
+
+function scheduleAlerts(delay=5000){
+
+clearTimeout(alertTimer);
+
+alertTimer=setTimeout(
+
+pollFirstAlerts,
+
+Math.max(0,delay)
+
+);
+
+}
+
+// 첫 후원 조회 및 중복 알림 방지
+
+async function pollFirstAlerts(){
+
+if(alertPolling||alertShowing){
+
+scheduleAlerts(1000);
+
+return;
+
+}
+
+// 유튜브 방송이 연결된 경우에만
+// 첫 후원 알림 조회
+
+if(!firebaseState.liveChatId && !pendingTests89.length){
+
+scheduleAlerts(5000);
+
+return;
+
+}
+
+alertPolling=true;
+
+let nextDelay=5000;
+
+try{
+
+const data=firebaseState.liveChatId?await callServer(queueServer,{action:'firstSupportAlerts'}):{alerts:[]};
+
+const alerts=Array.isArray(data.alerts)
+
+?data.alerts
+
+:[];
+
+for(const alert of alerts){
+
+const id=Number(alert.id);
+
+if(
+
+!Number.isSafeInteger(id)
+
+||
+
+id<1
+
+||
+
+playedAlerts.has(id)
+
+){
+
+continue;
+
+}
+
+// 서버에서 최초 표시 권한 확인
+// 여러 화면에서 중복 표시되는 것을 방지
+
+const confirmed=await callServer(
+
+queueServer,
+
+{
+
+action:'acknowledgeAlert',
+
+id
+
+}
+
+);
+
+playedAlerts.add(id);
+
+if(confirmed.acknowledged!==true){
+
+continue;
+
+}
+
+alertError='';
+
+renderDiagnostic();
+
+showFirstSupport(alert);
+
+nextDelay=5500;
+
+break;
+
+}
+if(!alertShowing){await nextSignature89();if(alertShowing)nextDelay=1000;}
+
+}catch(error){
+
+alertError=
+
+'첫 후원 알림 조회 오류: '+error.message;
+
+renderDiagnostic();
+
+nextDelay=15000;
+
+}finally{
+
+alertPolling=false;
+
+scheduleAlerts(nextDelay);
+
+}
+
+}
+
+// 화면 복귀 또는 인터넷 재연결
+
+document.addEventListener(
+
+'visibilitychange',
+
+()=>{
+
+if(document.visibilityState==='visible'){
+
+scheduleQueue(0);
+
+schedulePoll(0);
+
+scheduleAlerts(0);
+
+}
+
+}
+
+);
+
+window.addEventListener('online',()=>{
+
+scheduleQueue(0);
+
+schedulePoll(0);
+
+scheduleAlerts(0);
+
+});
+
+// 방송 화면 실행
+
+draw();
+
+scheduleQueue(0);
+
+schedulePoll(0);
+
+scheduleAlerts(0);
+applyLayout89();
+scheduleThanks89(0);
+
+</script>
+
+</body>
+</html>
