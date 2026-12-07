@@ -106,6 +106,7 @@ summary{cursor:pointer}
 <p class="hint" id="enableStatus89">먼저 시그니처 테스트를 완료하고 방송 기록을 시작하세요.</p>
 <button id="thanksRefresh89">감사 랭킹 새로고침</button>
 <p id="thanksTotal89"></p><div id="thanksRanking89"></div>
+<h3>🎁 감사 랜덤 추첨 V9.0</h3><p id="drawCount90">참가 인원 확인 전</p><button id="drawStart90" class="green" disabled>5초 랜덤 추첨 시작</button><p id="drawStatus90" class="hint">상품 없는 감사 이벤트 · 당첨자 제외 후 재추첨</p>
 <details><summary>감사 후원 개별 내역 및 대기열 복원</summary><div id="thanksEntries89"></div></details>
 <button id="thanksReset89" class="red" disabled>현재 방송 감사 랭킹 초기화</button>
 <p class="hint">방송 기록 시작/종료는 아래의 기존 방송 입금 내역 메뉴에서 관리합니다. 실제 입금 기록은 삭제하지 않습니다.</p>
@@ -1350,9 +1351,12 @@ async function testSignature89(amount){
 }
 $('test50v89').onclick=()=>testSignature89(50000);
 $('test100v89').onclick=()=>testSignature89(100000);
+let drawLock90=0;
 const fmt89=n=>Number(n||0).toLocaleString('ko-KR')+'점';
 function drawThanks89(d){
  enabledV89=!!d.enabled;activeV89=!!d.active;
+ $('drawCount90').textContent='감사 후원 참가자 '+Number(d.totalPeople||0)+'명';
+ $('drawStart90').disabled=!activeV89||!enabledV89||!d.totalPeople||Date.now()<drawLock90;
  $('enable89').disabled=enabledV89||!activeV89;
  $('enable89').textContent=enabledV89?'V8.9 활성화 완료':'V8.9 활성화 (실제 입금 분류 시작)';
  $('enableStatus89').textContent=enabledV89?'실제 입금 자동 분류 중 · 방송마다 기록 시작 필요':activeV89?'테스트 확인 후 활성화하세요.':'먼저 방송 기록 시작을 눌러주세요.';
@@ -1416,6 +1420,26 @@ $('enable89').onclick=async()=>{
 setInterval(()=>{if(document.visibilityState==='visible')refreshThanks89();},8000);
 onAuthStateChanged(auth,u=>{if(u?.uid===uid)refreshThanks89();else{enabledV89=false;activeV89=false;$('enable89').disabled=true;$('enable89').textContent='V8.9 활성화 (실제 입금 분류 시작)';$('thanksRanking89').replaceChildren();$('thanksEntries89').replaceChildren();$('thanksTotal89').textContent='';}});
 
+$('drawStart90').onclick=async()=>{
+ if(Date.now()<drawLock90)return;
+ $('drawStart90').disabled=true;
+ await guard(async()=>{
+  const d=await queueCall({action:'thanksDrawParticipants'});
+  const key='jipchat.draw90.'+uid+'.'+d.sessionId;
+  const excluded=JSON.parse(localStorage.getItem(key)||'[]');
+  const pool=d.participants.filter(p=>!excluded.includes(p.key));
+  if(!pool.length)throw Error('남은 참가자가 없습니다.');
+  const limit=4294967296-4294967296%pool.length;let n;do{n=crypto.getRandomValues(new Uint32Array(1))[0];}while(n>=limit);
+  const winner=pool[n%pool.length];
+  const signal={id:crypto.randomUUID(),at:Date.now(),names:pool.map(p=>p.name),winner:winner.name};
+  await update(ref(db,'overlay/style'),{drawSignal90:signal});
+  drawLock90=Date.now()+16000;
+  localStorage.setItem(key,JSON.stringify([...excluded,winner.key]));
+  $('drawStatus90').textContent='추첨 전송 완료 · 5초 후 결과 공개';
+  setTimeout(()=>{$('drawStatus90').textContent='감사 주인공: '+winner.name;refreshThanks89();},16000);
+ });
+ refreshThanks89();
+};
 updateButtons();
 </script>
 </body>
