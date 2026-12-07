@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>집찾사 방송 화면 V8.9</title>
+<title>집찾사 방송 화면 V9.0.5</title>
 
 <style>
 *{
@@ -292,6 +292,11 @@ main{width:calc(50vw - 14px);max-width:440px;overflow-wrap:anywhere}
 #thanks89 h2{font-size:1.05em;color:#ffacd9;margin:0 0 7px;text-align:center}
 .thanksRow89{display:flex;gap:5px;align-items:baseline;justify-content:space-between;border-top:1px solid #ffffff26;padding:5px 0;font-size:.9em}
 .thanksRow89 span:first-child{min-width:0;overflow-wrap:anywhere}.thanksRow89 span:last-child{white-space:nowrap}
+#thanksViewport905{overflow:hidden;position:relative;--rankRow905:1.65em}
+#thanksRows89{will-change:transform}
+#thanksRows89 .thanksRow89{height:1.833333333em;min-height:1.833333333em;padding:0;align-items:center;overflow:hidden}
+#thanksRows89 .thanksRow89 span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+#thanksRows89 .thanksRow89 span:last-child{flex:none}
 #thanksTotal89{font-size:.82em;text-align:right;color:#ffc3e5;margin-top:6px}
 #signature89{z-index:9998;border-radius:12px;background:#231039;border:2px solid #ffdc63;box-shadow:0 0 20px #ed62db;text-align:center}
 #signature89 img{display:block;width:100%;height:auto}
@@ -379,7 +384,7 @@ src="./first_support_fanfare.wav"
 preload="auto">
 </audio>
 
-<section id="thanks89" hidden><h2>❤️ 감사한 분들 ❤️</h2><div id="thanksRows89"></div><div id="thanksTotal89"></div></section>
+<section id="thanks89" hidden><h2>❤️ 감사한 분들 ❤️</h2><div id="thanksViewport905"><div id="thanksRows89"></div></div><div id="thanksTotal89"></div></section>
 <div id="signature89" hidden><img id="signatureImage89" alt="후원 시그니처"><div id="signatureName89" hidden></div><div id="signatureConfetti89"></div></div>
 <div id="drawPanel90" hidden style="position:fixed;z-index:10000;left:5%;top:50%;transform:translateY(-50%);width:90%;box-sizing:border-box;background:linear-gradient(135deg,#241332,#621d73);border:3px solid #ffda68;border-radius:20px;padding:24px 10px;text-align:center;color:white;box-shadow:0 0 30px #ed62db;overflow:hidden;pointer-events:none"><div style="font-size:clamp(20px,5vw,48px);color:#ffda68;font-weight:bold">🎁 집찾사 감사 추첨 🎁</div><div id="drawName90" style="font-size:clamp(24px,7vw,65px);font-weight:bold;margin:24px 0;overflow-wrap:anywhere"></div><div id="drawStatus90" style="font-size:clamp(16px,4vw,32px)"></div><div style="height:6px;background:#ffffff33;border-radius:5px;margin-top:15px;overflow:hidden"><div id="drawBar902" style="height:100%;width:0%;background:#ffda68"></div></div><div id="drawConf90" style="position:absolute;inset:0;pointer-events:none"></div></div>
 <audio id="signatureAudio89" preload="auto"></audio>
@@ -447,6 +452,7 @@ const manualMode=params.get('mode')==='manual';
 // Firebase 방송 설정
 
 let firebaseState={};
+let activeDrawAudio904=null;
 
 let state={
 
@@ -1360,6 +1366,7 @@ overlayRef,
 snapshot=>{
 
 firebaseState=snapshot.val()||{};
+if(activeDrawAudio904)activeDrawAudio904.volume=number89('drawVolume904',30,0,100)/100;
 applyLayout89();
 readTest89();
 readDraw90();
@@ -2059,7 +2066,7 @@ function readDraw90(){
  const panel=$('drawPanel90'),name=$('drawName90'),status=$('drawStatus90'),conf=$('drawConf90');panel.hidden=false;conf.replaceChildren();
  const bar=$('drawBar902');bar.style.width='0%';name.style.animation='none';name.textContent=d.names[0];status.textContent='추첨 중… 10초';
  if(d.names.length===1)name.style.animation='drawPulse902 .55s infinite ease-in-out';
- const countdown=new Audio('./draw_countdown_final.mp3');countdown.volume=0.75;countdown.play().catch(e=>console.warn('추첨 음원 재생 실패',e));
+ const countdown=new Audio('./draw_countdown_final.mp3');activeDrawAudio904=countdown;countdown.volume=number89('drawVolume904',30,0,100)/100;countdown.play().catch(e=>console.warn('추첨 음원 재생 실패',e));
  const start=performance.now(),duration=10000;let next=0,index=0;
  const timer=setInterval(()=>{
   const elapsed=performance.now()-start;
@@ -2069,7 +2076,7 @@ function readDraw90(){
    if(elapsed>=next){index=(index+1)%d.names.length;name.textContent=d.names[index];next=elapsed+(elapsed<7000?85:120+(elapsed-7000)/3000*430);}
    return;
   }
-  clearInterval(timer);countdown.pause();countdown.currentTime=0;name.style.animation='none';name.textContent='🏆 '+d.winner+' 🏆';void name.offsetWidth;name.style.animation='drawPop902 .85s ease-out both';status.textContent='🎉 당첨을 축하합니다! 🎉';
+  clearInterval(timer);activeDrawAudio904=null;countdown.pause();countdown.currentTime=0;name.style.animation='none';name.textContent='🏆 '+d.winner+' 🏆';void name.offsetWidth;name.style.animation='drawPop902 .85s ease-out both';status.textContent='🎉 당첨을 축하합니다! 🎉';
   for(let i=0;i<64;i++){
    const p=document.createElement('span'),side=i%2?1:-1;p.className='drawPaper902';p.style.left=side===1?'82%':'18%';p.style.top=(20+Math.random()*30)+'%';p.style.background=['#ffdc55','#ff63be','#b28aff','#63ddff','#fff'][i%5];p.style.setProperty('--dx',(side*(15+Math.random()*80))+'px');p.style.setProperty('--dx2',(side*(25+Math.random()*110))+'px');p.style.setProperty('--dur',(2.5+Math.random()*2)+'s');p.style.setProperty('--delay',(Math.random()*.65)+'s');conf.append(p);
   }
@@ -2079,19 +2086,56 @@ function readDraw90(){
  },50);
 }
 function readTest89(){const at=Number(firebaseState.style?.signatureTestAt89),points=Number(firebaseState.style?.signatureTestAmount89);if(Number.isFinite(at)&&at>lastTest89&&Math.abs(Date.now()-at)<30000&&[50000,100000].includes(points)){lastTest89=at;pendingTests89.push({name:'테스트 후원자',points});scheduleAlerts(0);}}
+// V9.0.5: five-row viewport, continuous wrap, no restart on unchanged polls.
+let rankRows905=[],rankKey905='',rankSession905=null,rankIndex905=0,rankTimer905=null,rankMoving905=false,rankPending905=null;
+function stopRank905(){clearTimeout(rankTimer905);rankTimer905=null;rankMoving905=false;}
+function rankRow905(r,i){
+ const row=document.createElement('div');row.className='thanksRow89';
+ const name=document.createElement('span'),points=document.createElement('span');
+ const rank=Number(r.rank)||i+1;
+ name.textContent=(`${['🥇','🥈','🥉'][rank-1]||''} ${rank}위 ${String(r.name||'')}`).trim();points.textContent=formatPoints(r.points);
+ row.style.color=['#ffdb55','#e5e5e5','#e3aa79'][rank-1]||'#fff';row.append(name,points);return row;
+}
+function rankPosition905(animate=false){
+ const track=$('thanksRows89');track.style.transition=animate?'transform 1.15s ease-in-out':'none';
+ track.style.transform=`translateY(${-rankIndex905*1.65}em)`;
+}
+function scheduleRank905(){
+ clearTimeout(rankTimer905);rankTimer905=null;
+ if(rankRows905.length<=5||$('thanks89').hidden)return;
+ rankTimer905=setTimeout(()=>{
+  rankMoving905=true;rankIndex905++;rankPosition905(true);
+  rankTimer905=setTimeout(()=>{
+   rankMoving905=false;
+   if(rankIndex905>=rankRows905.length){rankIndex905=0;rankPosition905(false);}
+   if(rankPending905){const data=rankPending905;rankPending905=null;renderRank905(data);}
+   else scheduleRank905();
+  },1200);
+ },Math.max(800,number89('thanksScrollSeconds905',3,2,10)*1000-1200));
+}
+function renderRank905(data){
+ const rows=Array.isArray(data.ranking)?data.ranking:[];
+ const session=data.sessionId??null;
+ const key=JSON.stringify([session,!!data.enabled,rows.map(r=>[r.rank,r.name,r.points])]);
+ if(key===rankKey905){rankPending905=null;return;}
+ if(rankMoving905&&session===rankSession905&&data.enabled&&rows.length>5){rankPending905=data;return;}
+ rankPending905=null;
+ const previous=rankRows905[rankIndex905]?.name;
+ const sameSession=session===rankSession905;
+ stopRank905();rankKey905=key;rankSession905=session;rankRows905=rows;
+ rankIndex905=rows.length>5&&sameSession?Math.max(0,rows.findIndex(r=>r.name===previous)):0;
+ const list=$('thanksRows89'),view=$('thanksViewport905');list.replaceChildren();
+ view.style.height=rows.length?Math.min(5,rows.length)*1.65+'em':'auto';
+ rows.forEach((r,i)=>list.append(rankRow905(r,i)));
+ if(rows.length>5)rows.slice(0,5).forEach((r,i)=>{const clone=rankRow905(r,i);clone.setAttribute('aria-hidden','true');list.append(clone);});
+ if(!rows.length){const empty=document.createElement('div');empty.textContent='감사 후원 대기 중';empty.style.textAlign='center';list.append(empty);}
+ rankPosition905(false);scheduleRank905();
+}
 function scheduleThanks89(delay=5000){clearTimeout(thanksTimer89);thanksTimer89=setTimeout(pollThanks89,delay);}
 async function pollThanks89(){if(thanksBusy89)return;thanksBusy89=true;let delay=5000;try{
  const d=await callServer(queueServer,{action:'thanksRanking'});
- $('thanks89').hidden=!d.enabled;
- const list=$('thanksRows89');list.replaceChildren();
- for(const [i,r] of (Array.isArray(d.ranking)?d.ranking:[]).slice(0,5).entries()){
-  const row=document.createElement('div');row.className='thanksRow89';
-  const name=document.createElement('span'),points=document.createElement('span');
-  name.textContent=(`${['🥇','🥈','🥉'][i]||''} ${i+1}위 ${String(r.name||'')}`).trim();points.textContent=formatPoints(r.points);
-  row.style.color=['#ffdb55','#e5e5e5','#e3aa79'][i]||'#fff';row.append(name,points);list.append(row);
- }
- if(!list.children.length){const empty=document.createElement('div');empty.textContent='감사 후원 대기 중';empty.style.textAlign='center';list.append(empty);}
- $('thanksTotal89').textContent='합계 '+formatPoints(d.totalPoints||0);thanksError89='';
+ $('thanks89').hidden=!d.enabled;renderRank905(d);
+ $('thanksTotal89').textContent='합계 '+formatPoints(d.totalPoints||0)+' · '+Number(d.totalPeople||0)+'명';thanksError89='';
  }catch(e){thanksError89='감사 랭킹 조회 오류: '+e.message;delay=15000;}finally{thanksBusy89=false;renderDiagnostic();scheduleThanks89(delay);}}
 function showSignature89(a){
  alertShowing=true;const panel=$('signature89'),audio=$('signatureAudio89'),conf=$('signatureConfetti89'),name=$('signatureName89');
