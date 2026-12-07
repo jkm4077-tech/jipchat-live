@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>집찾사 통합 관리자 V8.9</title>
+<title>집찾사 통합 관리자 V8.9.1</title>
 <style>
 body{margin:0;padding:14px;background:#f1f1f5;color:#222;font:bold 16px system-ui}
 main{max-width:550px;margin:auto}
@@ -102,6 +102,8 @@ summary{cursor:pointer}
 <section id="thanksPanel89">
 <h3>❤️ 감사한 분들 V8.9</h3>
 <p class="hint" id="thanksState89">서버 상태 확인 전</p>
+<button id="enable89" class="green" disabled>V8.9 활성화 (실제 입금 분류 시작)</button>
+<p class="hint" id="enableStatus89">먼저 시그니처 테스트를 완료하고 방송 기록을 시작하세요.</p>
 <button id="thanksRefresh89">감사 랭킹 새로고침</button>
 <p id="thanksTotal89"></p><div id="thanksRanking89"></div>
 <details><summary>감사 후원 개별 내역 및 대기열 복원</summary><div id="thanksEntries89"></div></details>
@@ -113,7 +115,7 @@ summary{cursor:pointer}
 <div id="layoutInputs89"></div>
 <button id="layoutSave89" class="green">배치 및 음량 저장</button>
 <div class="row"><button id="test50v89">5만점 테스트</button><button id="test100v89">10만점 테스트</button></div>
-<p class="hint" id="layoutStatus89">방송 화면 업데이트 전 테스트 불가</p>
+<p class="hint" id="layoutStatus89">활성화 전에도 테스트 가능 · 실제 입금 기록 없음</p>
 </details></section>
 <section>
 <details id="historyPanel">
@@ -1340,9 +1342,10 @@ $('layoutSave89').onclick=()=>guard(async()=>{
 });
 async function testSignature89(amount){
  await guard(async()=>{
-  if(!enabledV89)throw Error('방송 화면 설치 및 V8.9 활성화 후 테스트하세요');
-  await update(ref(db,'overlay/style'),{signatureTestAmount89:amount,signatureTestAt89:Date.now()});
-  $('layoutStatus89').textContent='테스트 신호 전송 완료 · 실제 입금 기록 없음';
+  try{
+   await update(ref(db,'overlay/style'),{signatureTestAmount89:amount,signatureTestAt89:Date.now()});
+   $('layoutStatus89').textContent='테스트 신호 전송 완료 · 실제 입금 기록 없음';
+  }catch(e){$('layoutStatus89').textContent='테스트 실패: '+e.message;throw e;}
  });
 }
 $('test50v89').onclick=()=>testSignature89(50000);
@@ -1350,6 +1353,9 @@ $('test100v89').onclick=()=>testSignature89(100000);
 const fmt89=n=>Number(n||0).toLocaleString('ko-KR')+'점';
 function drawThanks89(d){
  enabledV89=!!d.enabled;activeV89=!!d.active;
+ $('enable89').disabled=enabledV89||!activeV89;
+ $('enable89').textContent=enabledV89?'V8.9 활성화 완료':'V8.9 활성화 (실제 입금 분류 시작)';
+ $('enableStatus89').textContent=enabledV89?'실제 입금 자동 분류 중 · 방송마다 기록 시작 필요':activeV89?'테스트 확인 후 활성화하세요.':'먼저 방송 기록 시작을 눌러주세요.';
  $('thanksState89').textContent=!enabledV89?'V8.9 준비 중 · 아직 활성화하지 않음':activeV89?'방송 기록 중 · 실시간 랭킹':'방송 기록 시작 필요 · 마지막 방송 표시';
  $('thanksTotal89').textContent='감사 후원 '+fmt89(d.totalPoints)+' · '+Number(d.totalPeople||0)+'명';
  $('thanksReset89').disabled=!enabledV89||!activeV89;
@@ -1390,9 +1396,25 @@ $('thanksReset89').onclick=async()=>{
  if(!enabledV89||!activeV89||!confirm('현재 방송 감사 랭킹을 초기화할까요? 실제 입금 기록은 남습니다.'))return;
  await guard(async()=>{const d=await queueCall({action:'resetThanks'});drawThanks89(d);status('감사 랭킹 초기화 완료');});
 };
-// 활성화는 새 방송 화면과 서버 보완이 끝난 뒤에만 실시합니다.
+// 명시적인 관리자 승인으로만 활성화합니다.
+$('enable89').onclick=async()=>{
+ if(enabledV89||!activeV89||!confirm('시그니처 테스트와 방송 기록 시작을 확인했나요? 활성화 이후 신규 실제 입금부터 1만원 미만은 감사 랭킹으로 분류됩니다. 이 화면에는 비활성화 기능이 없습니다.'))return;
+ await guard(async()=>{
+  $('enable89').disabled=true;
+  try{
+   const before=await queueCall({action:'thanksAdmin'});
+   if(!before.active)throw Error('방송 기록 시작 필요');
+   await queueCall({action:'enableV89'});
+   const after=await queueCall({action:'thanksAdmin'});
+   drawThanks89(after);
+   if(!after.enabled)throw Error('활성화 상태 확인 실패');
+   status('V8.9 활성화 완료');
+  }catch(e){$('enableStatus89').textContent='활성화 확인 오류: '+e.message;throw e;}
+  finally{$('enable89').disabled=enabledV89||!activeV89;}
+ });
+};
 setInterval(()=>{if(document.visibilityState==='visible')refreshThanks89();},8000);
-onAuthStateChanged(auth,u=>{if(u?.uid===uid)refreshThanks89();else{enabledV89=false;activeV89=false;$('thanksRanking89').replaceChildren();$('thanksEntries89').replaceChildren();$('thanksTotal89').textContent='';}});
+onAuthStateChanged(auth,u=>{if(u?.uid===uid)refreshThanks89();else{enabledV89=false;activeV89=false;$('enable89').disabled=true;$('enable89').textContent='V8.9 활성화 (실제 입금 분류 시작)';$('thanksRanking89').replaceChildren();$('thanksEntries89').replaceChildren();$('thanksTotal89').textContent='';}});
 
 updateButtons();
 </script>
