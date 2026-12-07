@@ -1366,7 +1366,7 @@ overlayRef,
 snapshot=>{
 
 firebaseState=snapshot.val()||{};
-if(activeDrawAudio904)activeDrawAudio904.volume=number89('drawVolume904',30,0,100)/100;
+// V9.0.6: volume changes apply to the next draw.
 applyLayout89();
 readTest89();
 readDraw90();
@@ -2066,7 +2066,9 @@ function readDraw90(){
  const panel=$('drawPanel90'),name=$('drawName90'),status=$('drawStatus90'),conf=$('drawConf90');panel.hidden=false;conf.replaceChildren();
  const bar=$('drawBar902');bar.style.width='0%';name.style.animation='none';name.textContent=d.names[0];status.textContent='추첨 중… 10초';
  if(d.names.length===1)name.style.animation='drawPulse902 .55s infinite ease-in-out';
- const countdown=new Audio('./draw_countdown_final.mp3');activeDrawAudio904=countdown;countdown.volume=number89('drawVolume904',30,0,100)/100;countdown.play().catch(e=>console.warn('추첨 음원 재생 실패',e));
+ const level906=Math.round(number89('drawVolume904',30,0,100)/5)*5;
+ const countdown=level906===0?null:new Audio(level906===100?'./draw_countdown_final.mp3':`./draw_countdown_v906_${level906}.mp3`);
+ activeDrawAudio904=countdown;if(countdown)countdown.play().catch(e=>console.warn('추첨 음원 재생 실패',e));
  const start=performance.now(),duration=10000;let next=0,index=0;
  const timer=setInterval(()=>{
   const elapsed=performance.now()-start;
@@ -2076,7 +2078,7 @@ function readDraw90(){
    if(elapsed>=next){index=(index+1)%d.names.length;name.textContent=d.names[index];next=elapsed+(elapsed<7000?85:120+(elapsed-7000)/3000*430);}
    return;
   }
-  clearInterval(timer);activeDrawAudio904=null;countdown.pause();countdown.currentTime=0;name.style.animation='none';name.textContent='🏆 '+d.winner+' 🏆';void name.offsetWidth;name.style.animation='drawPop902 .85s ease-out both';status.textContent='🎉 당첨을 축하합니다! 🎉';
+  clearInterval(timer);activeDrawAudio904=null;if(countdown){countdown.pause();countdown.currentTime=0;}name.style.animation='none';name.textContent='🏆 '+d.winner+' 🏆';void name.offsetWidth;name.style.animation='drawPop902 .85s ease-out both';status.textContent='🎉 당첨을 축하합니다! 🎉';
   for(let i=0;i<64;i++){
    const p=document.createElement('span'),side=i%2?1:-1;p.className='drawPaper902';p.style.left=side===1?'82%':'18%';p.style.top=(20+Math.random()*30)+'%';p.style.background=['#ffdc55','#ff63be','#b28aff','#63ddff','#fff'][i%5];p.style.setProperty('--dx',(side*(15+Math.random()*80))+'px');p.style.setProperty('--dx2',(side*(25+Math.random()*110))+'px');p.style.setProperty('--dur',(2.5+Math.random()*2)+'s');p.style.setProperty('--delay',(Math.random()*.65)+'s');conf.append(p);
   }
