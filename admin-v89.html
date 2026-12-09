@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>집찾사 통합 관리자 V9.0.7</title>
+<title>집찾사 통합 관리자 V9.0.7.1</title>
 <style>
 body{margin:0;padding:14px;background:#f1f1f5;color:#222;font:bold 16px system-ui}
 main{max-width:550px;margin:auto}
@@ -32,7 +32,7 @@ summary{cursor:pointer}
 <body>
 <main>
 <section>
-<h2>집찾사 통합 관리자 V9.0.7</h2>
+<h2>집찾사 통합 관리자 V9.0.7.1</h2>
 <p>펀네이션 계좌 후원 연동</p>
 <p class="hint">
 자동 대기열 재연결 지원<br>
@@ -118,13 +118,17 @@ summary{cursor:pointer}
 <p class="hint">방송 기록 시작/종료는 아래의 기존 방송 입금 내역 메뉴에서 관리합니다. 실제 입금 기록은 삭제하지 않습니다.</p>
 </section>
 <section id="drawHistoryPanel907">
-<h3>🏆 감사 이벤트 당첨 기록</h3>
+<details>
+<summary style="font-size:18px;font-weight:bold">🏆 감사 이벤트 당첨 기록</summary>
+<div style="margin-top:14px">
 <label for="drawDate907">방송 시작 날짜 (한국시간)</label>
 <input type="date" id="drawDate907">
 <div class="row"><button id="drawAll907">전체 날짜 보기</button><button id="drawReload907">기록 새로고침</button></div>
 <p class="hint" id="drawHistoryStatus907" aria-live="polite">로그인 후 기록을 불러옵니다.</p>
 <p id="drawHistoryTotal907"></p><div id="drawHistoryRows907"></div>
 <p class="hint">추첨 제외 명단을 초기화해도 이 기록은 삭제되지 않습니다. 상품명과 배송 상태는 별도 관리용이며, 추첨 화면에는 공개되지 않습니다.</p>
+</div>
+</details>
 </section>
 <section><details id="layoutPanel89"><summary>감사 랭킹 · 순환 속도 · 시그니처 배치</summary>
 <p class="hint">세로 화면 기준. 0%는 왼쪽/위쪽, 100%는 오른쪽/아래쪽입니다. 방송 화면 V8.9 적용 이후 사용하세요.</p>
